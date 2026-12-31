@@ -4,11 +4,13 @@ export default defineConfig({
   base: './',
   server: {
     host: '0.0.0.0',
-    port: 5176
+    port: 5176,
+    allowedHosts: true
   },
   preview: {
     host: '0.0.0.0',
-    port: 4176
+    port: 4176,
+    allowedHosts: true
   },
   build: {
     outDir: 'dist',

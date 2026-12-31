@@ -1,9 +1,8 @@
-import { getAngleLabel, getLevelById, getScoreGrade } from './skiConstants.js';
+import { getAngleLabel, getLevelById, getScoreGrade, getStanceById } from './skiConstants.js';
 
 /**
- * Translates 3-view (Side / Front / Back) alpine ski biomechanics & 33-joint skeletal
- * measurements into crisp, pro-level, plain-language coaching tailored for young
- * beginner-to-intermediate skiers.
+ * Snowboard-first 3-view (Side / Front / Back) Coaching & Skeletal Telemetry Engine.
+ * Speaks crisp, practical CASI/AASI snowboarding biomechanics in plain Chinese for young riders.
  */
 
 export function getCheckpointStatus(score) {
@@ -14,138 +13,135 @@ export function getCheckpointStatus(score) {
 
 export function buildDetectionAudit(quality) {
   const pct = Math.round((quality?.avgConfidence || 0) * 100);
-  const isFallback = quality?.engineMode === 'fallback-silhouette';
+  const locked = quality?.lockedFrames ?? 0;
+  const total = quality?.totalFrames ?? 1;
+  const lockRatio = locked / Math.max(1, total);
+  const angleMix = quality?.angleMixText || getAngleLabel(quality?.resolvedAngle);
 
   let level = 'high';
-  let badge = `骨骼锁定清晰 ${pct}%`;
-  let summary = '全身 33 个关节点与下肢轴线识别稳定，角度、重心线与 ①~⑥ 改进标记可直接用于雪道纠偏。';
+  let badge = `已锁准滑手 ${locked}/${total}帧 · 置信 ${pct}%`;
+  let summary = '高清局部追焦已精准锁定滑手 33 关节点，已自动排除背景树林/路人干扰，骨骼角度与 ①~⑥ 改进标记可靠。';
 
-  if (isFallback || pct < 52) {
+  if (locked === 0 || pct < 48) {
     level = 'low';
-    badge = isFallback ? `轮廓辅助识别 ${pct}%` : `识别置信偏低 ${pct}%`;
-    summary = '部分帧存在雪雾、旗门遮挡或人物偏小，系统已用虚红点标出估算关节；建议雪友离你 5~8 米、全身完整入镜重拍一段。';
-  } else if (pct < 74 || !quality.fullBodyRatio || quality.fullBodyRatio < 0.6) {
+    badge = locked === 0 ? '未自动锁定滑手 · 请点人纠偏' : `锁定帧偏少 ${locked}/${total}帧 · 置信 ${pct}%`;
+    summary = '这段视频里人物偏小、遮挡较多或背景复杂，系统已拒绝误画假骨架。点击画面上方「🎯 点人纠偏」并点一下画面中的你，即可精准重锁并高清重算！';
+  } else if (lockRatio < 0.72 || pct < 70) {
     level = 'mid';
-    badge = `基本锁定 ${pct}% · 局部略遮挡`;
-    summary = '躯干、髋部与主支撑腿锁定准确，个别脚踝/雪鞋帧受雪花飞溅影响（骨骼视图中以琥珀/虚红点标出），核心评分依然具备参考价值。';
+    badge = `基本锁定 ${locked}/${total}帧 · 置信 ${pct}%`;
+    summary = '大部分关键帧已准确锁定滑手，个别远景或遮挡帧未检出（已自动跳过未画假线）。若想更稳，可拖动下方区间滑块只分析清晰的那 1 个弯，或点「点人纠偏」。';
   }
 
   const checks = [
     {
-      label: '全身与雪鞋入镜',
-      ok: (quality?.fullBodyRatio ?? 0) >= 0.6,
-      detail: (quality?.fullBodyRatio ?? 0) >= 0.6 ? '头盔到雪鞋清晰完整' : '部分帧人像偏小或靠近边缘'
+      label: '人物追焦锁定率',
+      ok: lockRatio >= 0.7 && locked >= 4,
+      detail: `${locked} / ${total} 帧锁准真实滑手（绝不误画树林）`
     },
     {
-      label: '33关节骨骼置信度',
-      ok: pct >= 70 && !isFallback,
-      detail: isFallback ? '轮廓对比估算' : `平均置信 ${pct}%`
+      label: '33 关节骨骼置信度',
+      ok: pct >= 68 && locked > 0,
+      detail: locked > 0 ? `局部高清裁剪平均置信 ${pct}%` : '等待点人锁定'
     },
     {
-      label: '完整转弯动态',
+      label: '分析片段动态完整',
       ok: Boolean(quality?.hasClearTurnCycle),
-      detail: quality?.hasClearTurnCycle ? '检出换刃→入弯→施压→出弯' : '滑行轨迹较直或仅含半弯'
+      detail: quality?.hasClearTurnCycle ? '检出清晰屈伸/换刃动态变化' : '片段偏直或幅度较轻，可框选换刃段重算'
     },
     {
-      label: '机位视角匹配',
+      label: '逐帧视角分布',
       ok: true,
-      detail: `${getAngleLabel(quality?.resolvedAngle)} (${quality?.angleSource === 'manual' ? '手动指定' : 'AI自动识别'})`
+      detail: angleMix
     }
   ];
 
-  return { level, pct, badge, summary, checks };
+  return { level, pct, locked, total, badge, summary, checks };
 }
 
 /**
- * Builds structured skeletal angle telemetry cards so skiers can directly inspect
- * major joint angles (Knees, Hip Angulation/Fold, Shin-Torso Parallel, Shoulders, A-Frame).
+ * Structured major skeletal angle telemetry cards (6 cards adapted per view).
  */
 export function buildSkeletalMetrics(rawStats, angle, level) {
   const isSide = angle === 'side';
-  const [minKnee, maxKnee] = level.idealKneeDeg;
+  const [minK, maxK] = level.idealKneeDeg;
+  const [minH, maxH] = level.idealHipFoldDeg;
 
   const kneeStatus = (deg) => {
-    if (deg >= minKnee - 6 && deg <= maxKnee + 6) return 'good';
-    if (deg >= minKnee - 16 && deg <= maxKnee + 14) return 'warn';
+    if (deg >= minK - 5 && deg <= maxK + 5) return 'good';
+    if (deg >= minK - 16 && deg <= maxK + 14) return 'warn';
+    return 'bad';
+  };
+  const hipStatus = (deg) => {
+    if (deg >= minH - 4 && deg <= maxH + 4) return 'good';
+    if (deg >= minH - 16 && deg <= maxH + 12) return 'warn';
     return 'bad';
   };
 
   if (isSide) {
-    const shinTorsoDiff = rawStats.shinTorsoDiffDeg;
-    const comStatus =
-      rawStats.comForeAftPct >= level.idealForeAftPct[0] - 2 && rawStats.comForeAftPct <= level.idealForeAftPct[1] + 5
-        ? 'good'
-        : rawStats.comForeAftPct >= -9
-        ? 'warn'
-        : 'bad';
+    const comVal = rawStats.foreAftBalancePct;
+    const comStatus = comVal >= -6 && comVal <= 18 ? 'good' : comVal >= -14 ? 'warn' : 'bad';
     return [
       {
-        label: '重心前后投影',
-        value: `${rawStats.comForeAftPct >= 0 ? '+' : ''}${rawStats.comForeAftPct.toFixed(1)}%`,
-        target: `${level.idealForeAftPct[0]}% ~ +${level.idealForeAftPct[1]}%`,
+        label: '前后重心偏移',
+        value: `${comVal >= 0 ? '+' : ''}${comVal.toFixed(1)}%`,
+        target: '-6% ~ +18% 居中略前',
         status: comStatus,
-        note: rawStats.comForeAftPct < -5 ? '重心偏后（坐后座倾向）' : '质心稳压在雪鞋中部上方'
+        note: comVal < -6 ? '重心明显偏后（后脚/后坐倾向）' : comVal > 18 ? '前扑偏多，注意立稳核心' : '质心稳压双脚中前部'
       },
       {
         label: '弯中主膝弯曲角',
-        value: `${Math.round(rawStats.apexOutsideKneeDeg)}°`,
-        target: `${minKnee}° ~ ${maxKnee}°`,
-        status: kneeStatus(rawStats.apexOutsideKneeDeg),
+        value: `${Math.round(rawStats.apexPrimaryKneeDeg)}°`,
+        target: `${minK}° ~ ${maxK}°`,
+        status: kneeStatus(rawStats.apexPrimaryKneeDeg),
         note:
-          rawStats.apexOutsideKneeDeg > maxKnee + 6
-            ? '腿偏直缺乏缓冲施压'
-            : rawStats.apexOutsideKneeDeg < minKnee - 6
-            ? '弯中屈膝偏深（深蹲压低）'
-            : '膝关节蓄压弹性合理'
+          rawStats.apexPrimaryKneeDeg > maxK + 5
+            ? '腿部偏直，缺乏屈膝缓冲压刃'
+            : rawStats.apexPrimaryKneeDeg < minK - 5
+            ? '弯中蹲得偏深（注意留出弹性）'
+            : '膝踝弹性屈伸范围很舒服'
       },
       {
-        label: '小腿前倾角',
-        value: `${Math.round(rawStats.shinLeanDeg)}°`,
-        target: '14° ~ 34°',
-        status: rawStats.shinLeanDeg >= 12 && rawStats.shinLeanDeg <= 38 ? 'good' : rawStats.shinLeanDeg >= 7 ? 'warn' : 'bad',
-        note: rawStats.shinLeanDeg < 12 ? '胫骨未积极顶住雪鞋鞋舌' : '踝关节前倾顶鞋舌到位'
-      },
-      {
-        label: '髋部折叠角',
+        label: '顶胯 / 折髋角',
         value: `${Math.round(rawStats.hipFoldDeg)}°`,
-        target: '108° ~ 146°',
-        status: rawStats.hipFoldDeg >= 104 && rawStats.hipFoldDeg <= 150 ? 'good' : 'warn',
+        target: `${minH}° ~ ${maxH}°`,
+        status: hipStatus(rawStats.hipFoldDeg),
         note:
-          rawStats.hipFoldDeg > 150
-            ? '髋部直立未折叠'
-            : rawStats.hipFoldDeg < 104
-            ? '折髋偏深（注意挺胸防低头）'
-            : '折叠紧凑，利前压发力'
+          rawStats.hipFoldDeg < minH - 4
+            ? '折腰/撅屁股明显（未顶胯立脊柱）'
+            : rawStats.hipFoldDeg > maxH + 4
+            ? '髋部过度挺直，缺运动蓄力感'
+            : '顶胯立背到位，核心不塌腰'
       },
       {
-        label: '小腿-躯干平行差',
-        value: `${Math.round(shinTorsoDiff)}°`,
-        target: `≤ ${level.maxShinTorsoDiffDeg}°`,
-        status: shinTorsoDiff <= level.maxShinTorsoDiffDeg ? 'good' : shinTorsoDiff <= level.maxShinTorsoDiffDeg + 8 ? 'warn' : 'bad',
-        note: shinTorsoDiff <= level.maxShinTorsoDiffDeg ? '经典小腿与脊柱平行姿' : '上身与小腿倾角未同步'
+        label: '脊柱直立倾角',
+        value: `${Math.round(rawStats.torsoForwardDeg)}°`,
+        target: '8° ~ 28°',
+        status: rawStats.torsoForwardDeg >= 6 && rawStats.torsoForwardDeg <= 30 ? 'good' : rawStats.torsoForwardDeg <= 40 ? 'warn' : 'bad',
+        note: rawStats.torsoForwardDeg > 30 ? '上身前趴塌腰（易坐马桶/撅臀）' : '脊柱舒展立直，重心稳'
       },
       {
-        label: '双手前架距离',
-        value: `${rawStats.handsForwardPct >= 0 ? '+' : ''}${rawStats.handsForwardPct.toFixed(1)}%`,
-        target: '≥ +6% 体前',
-        status: rawStats.handsForwardPct >= 5 ? 'good' : rawStats.handsForwardPct >= 0 ? 'warn' : 'bad',
-        note: rawStats.handsForwardPct < 3 ? '手位靠后易把重心拽后' : '双手前架稳住前进重心'
+        label: '屈伸动态行程',
+        value: `${rawStats.verticalPumpPct.toFixed(1)}%`,
+        target: '≥ 7% 身高起伏',
+        status: rawStats.verticalPumpPct >= 7 ? 'good' : rawStats.verticalPumpPct >= 4 ? 'warn' : 'bad',
+        note: rawStats.verticalPumpPct < 6 ? '全程高度较僵硬，换刃缺引申' : '引申换刃 → 下压蓄力节奏清晰'
+      },
+      {
+        label: '站姿宽度比例',
+        value: `${Math.round(rawStats.stanceWidthPct)}%`,
+        target: `${level.idealStanceWidthPct[0]}% ~ ${level.idealStanceWidthPct[1]}%`,
+        status: rawStats.stanceWidthPct >= 10 ? 'good' : 'warn',
+        note: '反映单板两脚站距与支撑稳度'
       }
     ];
   }
 
-  // Front & Back skeletal angle readouts
-  const [minAng, maxAng] = level.idealAngulationDeg;
+  // Front & Back view skeletal angle telemetry
+  const [minA, maxA] = level.idealAngulationDeg;
   const angStatus =
-    rawStats.hipAngulationDeg >= minAng && rawStats.hipAngulationDeg <= maxAng + 6
+    rawStats.hipAngulationDeg >= minA - 2 && rawStats.hipAngulationDeg <= maxA + 8
       ? 'good'
-      : rawStats.hipAngulationDeg >= minAng - 5
-      ? 'warn'
-      : 'bad';
-  const parStatus =
-    rawStats.kneeAnkleRatio >= level.minParallelRatio && rawStats.shinParallelDiffDeg <= 10
-      ? 'good'
-      : rawStats.kneeAnkleRatio >= level.minParallelRatio - 0.1
+      : rawStats.hipAngulationDeg >= minA - 6
       ? 'warn'
       : 'bad';
   const shStatus =
@@ -157,57 +153,58 @@ export function buildSkeletalMetrics(rawStats, angle, level) {
 
   return [
     {
-      label: '外侧腿膝角 (施压)',
-      value: `${Math.round(rawStats.apexOutsideKneeDeg)}°`,
-      target: `${minKnee}° ~ ${maxKnee}°`,
-      status: kneeStatus(rawStats.apexOutsideKneeDeg),
-      note: `内侧腿 ${Math.round(rawStats.apexInsideKneeDeg)}°（内外差 ${Math.round(rawStats.legAsymmetryDeg)}°）`
+      label: '弯中主膝弯曲角',
+      value: `${Math.round(rawStats.apexPrimaryKneeDeg)}°`,
+      target: `${minK}° ~ ${maxK}°`,
+      status: kneeStatus(rawStats.apexPrimaryKneeDeg),
+      note: `左膝 ${Math.round(rawStats.apexLeftKneeDeg)}° / 右膝 ${Math.round(rawStats.apexRightKneeDeg)}°`
     },
     {
-      label: '顶胯反弓角 (C型)',
+      label: '顶胯 / 压刃反弓',
       value: `${rawStats.hipAngulationDeg >= 0 ? '+' : ''}${rawStats.hipAngulationDeg.toFixed(1)}°`,
-      target: `${minAng}° ~ ${maxAng}°`,
+      target: `+${minA}° ~ +${maxA}°`,
       status: angStatus,
-      note: rawStats.hipAngulationDeg < minAng - 2 ? '胯部内顶不足或整身内倒' : '髋内顶+上身外立反弓清晰'
+      note: rawStats.hipAngulationDeg < minA - 2 ? '髋未充分顶出或整身内倒' : '立刃顶胯与上身平衡协调'
     },
     {
-      label: '双腿立刃倾角',
-      value: `${Math.round(rawStats.peakLegTiltDeg)}°`,
-      target: level.id === 'carving' ? '22° ~ 46°' : '12° ~ 36°',
-      status: rawStats.peakLegTiltDeg >= 10 ? 'good' : 'warn',
-      note: '反映弯中雪板立刃与倾倒幅度'
+      label: '换刃重心横移幅',
+      value: `${rawStats.comLateralSpanPct.toFixed(1)}%`,
+      target: '≥ 16% 身高幅',
+      status: rawStats.comLateralSpanPct >= 15 ? 'good' : rawStats.comLateralSpanPct >= 9 ? 'warn' : 'bad',
+      note: rawStats.comLateralSpanPct < 12 ? '重心过板心偏浅，换刃犹豫' : '前/后刃切换重心穿越果断'
     },
     {
       label: '双肩水平倾角',
       value: `${rawStats.shoulderTiltDeg.toFixed(1)}°`,
       target: `≤ ${level.maxShoulderTiltDeg}°`,
       status: shStatus,
-      note: rawStats.shoulderTiltDeg > level.maxShoulderTiltDeg ? '内侧肩下坠，易导致内倒' : '双肩水平稳控上下身分离'
+      note: rawStats.shoulderTiltDeg > level.maxShoulderTiltDeg ? '肩膀倾斜/甩肩反拧偏大' : '双肩平稳，肩板保持对齐'
     },
     {
-      label: '膝踝平行比 (防A型)',
+      label: '折髋立背角',
+      value: `${Math.round(rawStats.hipFoldDeg)}°`,
+      target: `${minH}° ~ ${maxH}°`,
+      status: hipStatus(rawStats.hipFoldDeg),
+      note: rawStats.hipFoldDeg < minH - 4 ? '弯腰折腹偏深（防撅屁股/坐马桶）' : '核心挺立，传力通透'
+    },
+    {
+      label: '双膝空间比',
       value: `${rawStats.kneeAnkleRatio.toFixed(2)}`,
-      target: `≥ ${level.minParallelRatio.toFixed(2)}`,
-      status: parStatus,
-      note: rawStats.kneeAnkleRatio < level.minParallelRatio ? '检出内八字/膝内扣倾向' : `双小腿夹角差仅 ${Math.round(rawStats.shinParallelDiffDeg)}°`
-    },
-    {
-      label: '重心横向转移幅',
-      value: `${rawStats.comLateralSpanPct.toFixed(1)}%`,
-      target: '≥ 16% 身高',
-      status: rawStats.comLateralSpanPct >= 15 ? 'good' : rawStats.comLateralSpanPct >= 9 ? 'warn' : 'bad',
-      note: rawStats.comLateralSpanPct < 12 ? '重心过板心不充分' : '入弯换刃重心穿越果断'
+      target: '≥ 0.80 防内扣',
+      status: rawStats.kneeAnkleRatio >= 0.80 ? 'good' : rawStats.kneeAnkleRatio >= 0.70 ? 'warn' : 'bad',
+      note: rawStats.kneeAnkleRatio < 0.78 ? '双膝略内扣，注意微外展稳刃' : '双膝支撑舒展无内扣'
     }
   ];
 }
 
-export function generateSkiCoaching({ levelId, angle, metrics, rawStats, checkpoints, quality }) {
+export function generateBoardCoaching({ levelId, stanceId, angle, metrics, rawStats, checkpoints, quality }) {
   const level = getLevelById(levelId);
+  const stance = getStanceById(stanceId);
   const gradeInfo = getScoreGrade(metrics.total);
 
   const items = checkpoints.map((cp) => {
     const st = getCheckpointStatus(cp.score);
-    return enrichCheckpointCoaching(cp, st, angle, level, rawStats);
+    return enrichCheckpointCoaching(cp, st, angle, level, stance, rawStats);
   });
 
   const sortedByWeakest = [...items].sort((a, b) => a.score - b.score);
@@ -221,11 +218,11 @@ export function generateSkiCoaching({ levelId, angle, metrics, rawStats, checkpo
         circle: strongest.circle,
         phaseId: 'T3',
         phaseLabel: '弯中施压',
-        title: `这一趟 6 项核心指标全部绿标达标！可以尝试进阶节奏与更深立刃`,
-        whyItMatters: `在「${level.name}」标准下，你的重心控制、腿部施压与身体反弓已经很扎实，下一步重点是在稍陡蓝道保持同样的从容节奏。`,
-        cue: '「下一趟继续保持外脚 80% 稳踩，入弯提前半拍主动向前送胯！」',
-        drillTitle: '连续换刃节奏挑战',
-        drillDetail: '切换到「动作库与节奏」Tab 打开中弯/小弯节拍器，在蓝道上连滑 8 个匀速对称弯，把高分框架刻进肌肉记忆。'
+        title: `这一段 6 项单板核心指标全部绿标！可以尝试更快换刃节奏与更深立刃`,
+        whyItMatters: `在「${level.name}」标准下，你的重心、膝踝屈伸、顶胯与防反拧已经很干净，下一步重点是在蓝道保持流畅连贯换刃。`,
+        cue: '「保持前脚主动入弯，前刃顶胯、后刃立背，把好动作连成整条雪道！」',
+        drillTitle: '连续匀速 S 弯节奏挑战',
+        drillDetail: '切换到「动作与节奏」Tab 打开单板 S 弯节拍器，在蓝道连滑 8 个对称前后刃弯，把这套框架刻进肌肉记忆。'
       }
     : {
         checkpointNum: weakest.num,
@@ -247,22 +244,24 @@ export function generateSkiCoaching({ levelId, angle, metrics, rawStats, checkpo
 
   if (strengths.length === 0) {
     strengths.push(
-      `${strongest.circle} ${strongest.label}表现相对最稳（${strongest.score}分），下一趟先把画面里标红/标黄的 ${weakest.circle} ${weakest.label} 改顺，滑行质感会立刻上一个台阶。`
+      `${strongest.circle} ${strongest.label}相对最稳（${strongest.score}分），下一趟先把画面里标红/黄的 ${weakest.circle} ${weakest.label} 调顺，走刃流畅度会立刻跃升。`
     );
   }
 
   let verdictHeadline = '';
-  if (metrics.total >= 88) {
-    verdictHeadline = `${getAngleLabel(angle)}检测表现亮眼！重心、施压和立刃框架非常干净。`;
+  if (quality.lockedFrames === 0) {
+    verdictHeadline = '暂未在画面中自动锁准人物，点「🎯 点人纠偏」轻点自己即可立刻重算！';
+  } else if (metrics.total >= 88) {
+    verdictHeadline = `${getAngleLabel(angle)}单板框架很帅！重心、压刃和上下身协调都在高水准线上。`;
   } else if (metrics.total >= 78) {
-    verdictHeadline = `整体滑行很顺，把 ${weakest.circle} ${weakest.label} 再收紧一档就能冲 88+！`;
+    verdictHeadline = `整体姿态流畅，把 ${weakest.circle} ${weakest.label} 再收紧一点就能冲 88+！`;
   } else if (metrics.total >= 68) {
-    verdictHeadline = `基础姿态在线，画面中标红/黄的 ${weakest.circle} ${weakest.label} 是当前最影响稳度的环节。`;
+    verdictHeadline = `基本功在线，标红/黄的 ${weakest.circle} ${weakest.label} 是当前最影响走刃与换刃的环节。`;
   } else {
-    verdictHeadline = `已经清晰抓到动作特征，下一趟雪道只专注改好 ${weakest.circle} ${weakest.label} 这 1 件事就够了！`;
+    verdictHeadline = `已锁定你的滑行特征，下一趟雪道只专注改好 ${weakest.circle} ${weakest.label} 这 1 件事就够了！`;
   }
 
-  const speechScript = `滑雪综合评分 ${metrics.total} 分，评级 ${gradeInfo.grade}。${verdictHeadline} 下一趟只改这一件事：${primaryFocus.cue} ${primaryFocus.whyItMatters}`;
+  const speechScript = `单板综合评分 ${metrics.total} 分，评级 ${gradeInfo.grade}。${verdictHeadline} 下一趟只改这一件事：${primaryFocus.cue} ${primaryFocus.whyItMatters}`;
 
   return {
     grade: gradeInfo.grade,
@@ -278,7 +277,7 @@ export function generateSkiCoaching({ levelId, angle, metrics, rawStats, checkpo
   };
 }
 
-function enrichCheckpointCoaching(cp, status, angle, level, raw) {
+function enrichCheckpointCoaching(cp, status, angle, level, stance, raw) {
   const base = {
     ...cp,
     statusId: status.id,
@@ -289,383 +288,314 @@ function enrichCheckpointCoaching(cp, status, angle, level, raw) {
 
   const isSide = angle === 'side';
   const isBack = angle === 'back';
+  const leadFootName = stance.id === 'goofy' ? '右脚（前脚）' : '左脚（前脚）';
 
-  // ① WEIGHT TRANSFER / COM SHIFT (重心转移)
+  // ① WEIGHT TRANSFER (重心转移与前脚控板)
   if (cp.key === 'comTransfer') {
     if (isSide) {
-      const fa = raw.comForeAftPct;
-      const backseat = fa < level.idealForeAftPct[0] - 1.5;
+      const fa = raw.foreAftBalancePct;
+      const backFootHeavy = fa < -6;
       if (status.id === 'good') {
         return {
           ...base,
-          measuredText: `重心前后 ${fa >= 0 ? '+' : ''}${fa.toFixed(1)}%`,
-          proRangeText: `参考 ${level.idealForeAftPct[0]}%~+${level.idealForeAftPct[1]}%`,
-          shortSummary: `侧面质心垂线稳稳落在雪鞋中前部（${fa >= 0 ? '+' : ''}${fa.toFixed(1)}%），没有初中级常见的“坐后座”问题，板头抓雪响应快。`,
-          praiseText: '前后重心居中靠前，小腿稳贴鞋舌，控板非常主动。',
-          focusHeadline: '继续保持居中前压重心',
-          whyItMatters: '前后重心压住板头，雪板才会听话入弯不漂移。',
-          cue: '「小腿胫骨持续轻顶鞋舌，感觉整个人跟着雪板往前走」',
-          drillTitle: '绿道扶膝前压滑行 × 2趟',
-          drillDetail: '在缓坡滑行时双手轻扶膝盖上方，保持小腿轻靠鞋舌不脱开，强化居中前压的站姿记忆。'
+          measuredText: `重心居中 ${fa >= 0 ? '+' : ''}${fa.toFixed(1)}%`,
+          proRangeText: '参考 -6%~+18% 居中略前',
+          shortSummary: `侧面质心垂线稳稳压在双脚中前部（${fa >= 0 ? '+' : ''}${fa.toFixed(1)}%），没有把重心躲到后脚扫雪，入弯响应非常积极。`,
+          praiseText: '前后重心居中偏前，雪板板头抓雪很听话。',
+          focusHeadline: '保持前脚主动控板重心',
+          whyItMatters: '重心居中略偏前脚，板头才吃得住雪，换刃不会卡刃搓雪。',
+          cue: `「换刃前先给${leadFootName} 60% 体重，前膝轻顶板头方向！」`,
+          drillTitle: '绿道前脚引导入弯练',
+          drillDetail: '每次准备换刃时刻意先将重心向板头方向轻推半步，体会板头主动切入雪面的丝滑感。'
         };
       }
       return {
         ...base,
-        measuredText: backseat ? `坐后座 ${fa.toFixed(1)}%` : `前扑过多 +${fa.toFixed(1)}%`,
-        proRangeText: `参考 ${level.idealForeAftPct[0]}%~+${level.idealForeAftPct[1]}%`,
-        shortSummary: backseat
-          ? `侧面重心垂线明显落在脚踝后方（${fa.toFixed(1)}%），属于初中级最典型的“坐后座 (Backseat)”，板头轻飘、转弯困难且大腿极易酸爆。`
-          : `重心过度压向板头（+${fa.toFixed(1)}%），入弯容易卡雪或刹不住前栽，需要稍微收回上身立稳核心。`,
-        praiseText: '前后站位大致居中，微调踝关节前倾就会稳很多。',
-        focusHeadline: backseat ? `改掉坐后座：把重心前移压回鞋舌（偏后 ${Math.abs(fa).toFixed(1)}%）` : '微收前倾幅度，把重心拉回脚掌中心',
-        whyItMatters: backseat
-          ? '屁股往后坐时，板头失去压力根本切不进雪里，越怕速度越往后躲，反而越刹不住车！'
-          : '上身趴得太靠前会让脚跟发轻、过雪包时容易前翻。',
-        cue: backseat
-          ? '「小腿胫骨全程轻顶雪鞋鞋舌，想象兜里揣着两颗鸡蛋别往后坐碎！」'
-          : '「脚掌均匀踩实雪鞋底，胸口自然打开看前方 10 米」',
-        drillTitle: backseat ? '绿道扶膝压鞋舌练 × 2趟' : '平坡弹跳找脚心练 × 10次',
-        drillDetail: backseat
-          ? '选一条缓坡，双手轻搭膝盖前方滑行，体会脚踝前折、胫骨稳顶鞋舌的发力感，每弯换刃时主动把屁股往前上方送过雪鞋。'
-          : '在平缓雪道做轻小跳落地，感受落地瞬间前掌与脚跟同时均匀承重的“黄金居中位”。'
+        measuredText: backFootHeavy ? `重心偏后 ${fa.toFixed(1)}%` : `前扑偏大 +${fa.toFixed(1)}%`,
+        proRangeText: '参考 -6%~+18% 居中略前',
+        shortSummary: backFootHeavy
+          ? `侧面重心垂线明显落在后侧（${fa.toFixed(1)}%），属于单板初中级最典型的“怕快缩后脚/后坐”，导致板头飘、只能靠后脚甩尾搓雪。`
+          : `重心过度往前扑（+${fa.toFixed(1)}%），过雪包或变坡时容易板头扎雪不稳。`,
+        praiseText: '滑行稳度不错，把重心稍微拉回两脚中心偏前脚马上轻快很多。',
+        focusHeadline: backFootHeavy
+          ? `改掉重心压后脚！敢把体重压给${leadFootName}（当前偏后 ${Math.abs(fa).toFixed(1)}%）`
+          : '收稳前扑，把质心压回雪板正中偏前',
+        whyItMatters: backFootHeavy
+          ? '单板靠板头切雪带出转弯弧线；重心一躲到后脚，板头失压就会一路横搓扫雪、换刃极易卡刃摔倒！'
+          : '上身往前扑过头会让后脚发轻、遇到硬雪容易打滑失控。',
+        cue: backFootHeavy
+          ? `「别怕速度往后躲！想象${leadFootName}脚底在踩油门，把髋部往前脚上方送！」`
+          : '「两脚均匀踩实雪板，靠屈膝降重心，别整个人往前趴！」',
+        drillTitle: backFootHeavy ? '绿道“前脚踩死换刃”练 × 2趟' : '平坡居中弹跳找重心 × 10次',
+        drillDetail: backFootHeavy
+          ? `找一条宽绿道，滑行时默念“压${leadFootName} → 换刃”，每次换刃前先轻轻把重心移向前脚鞋尖/鞋跟再倾倒，2 趟彻底戒掉后脚扫雪！`
+          : '在缓坡做轻幅上下弹性起伏，感受双脚板底均匀压雪的居中黄金点。'
       };
     }
 
-    // Front or Back view: Lateral COM transfer across skis
+    // Front or Back: Lateral COM cross-over across toe/heel edge
     const span = raw.comLateralSpanPct;
-    const smooth = raw.transitionSmoothness;
     if (status.id === 'good') {
       return {
         ...base,
         measuredText: `重心横移 ${span.toFixed(1)}%`,
         proRangeText: '参考 ≥ 16% 身高幅',
         shortSummary: isBack
-          ? `背面轨迹清晰显示入弯换刃时重心果断跨越双板中线（横移幅 ${span.toFixed(1)}%），换刃干脆不拖泥带水。`
-          : `正面检出清晰的左右重心转移弧线（横移幅 ${span.toFixed(1)}%），入弯敢把重心倒向新弯内侧。`,
-        praiseText: '换刃时重心过板心非常果断，转弯流畅度很棒。',
-        focusHeadline: '保持换刃重心流畅穿越',
-        whyItMatters: '重心先于雪板跨越滚落线，才能滑出丝滑连贯的 S 弯。',
-        cue: '「出弯释放旧板，把肚脐主动送进下一个弯心！」',
-        drillTitle: '滚落线引申换重心练',
-        drillDetail: '在宽蓝道做大半径连续弯，感受每次出弯重心顺着斜坡向前内侧落进新弯。'
+          ? `背面轨迹清晰显示前/后刃切换时重心果断跨越雪板中线（横移幅 ${span.toFixed(1)}%），换刃干脆不拖拉。`
+          : `正面检出清晰的左右换刃重心转移弧线（横移幅 ${span.toFixed(1)}%），入弯敢于向新刃方向倾倒。`,
+        praiseText: '换刃时重心跨越雪板果断流畅，转弯衔接很顺。',
+        focusHeadline: '保持换刃重心果断过板心',
+        whyItMatters: '重心先于雪板跨越滚落线，才能顺畅完成前刃↔后刃切换。',
+        cue: '「换刃瞬间放松旧刃，主动把骨盆送向新刃一侧！」',
+        drillTitle: '滚落线连贯 S 弯换重心练',
+        drillDetail: '在蓝道做节奏均匀的大半径 S 弯，感受每次出弯顺势把重心倒进下一弯。'
       };
     }
     return {
       ...base,
-      measuredText: `横移偏浅 ${span.toFixed(1)}%`,
+      measuredText: `过板偏浅 ${span.toFixed(1)}%`,
       proRangeText: '参考 ≥ 16% 身高幅',
-      shortSummary: `换刃与入弯期间重心左右移动幅度偏小（仅 ${span.toFixed(1)}%，流畅度 ${smooth}分），存在“只靠脚拧转、重心没真正倒过去”的犹豫倾向。`,
-      praiseText: '换刃方向明确，胆子放大一点把重心提前送进去就丝滑了。',
-      focusHeadline: `果断完成重心转移（当前横移仅 ${span.toFixed(1)}%）`,
-      whyItMatters: '重心留在旧雪板上不愿倒向新弯，会导致入弯迟钝、板尾硬搓雪面减速，很难从犁式进阶到真正平行。',
-      cue: '「换刃别只扭脚腕！先把胯和肚脐向前内侧送过去，板子自然就拐过来了」',
-      drillTitle: '绿道“走步换重心”练 × 2趟',
-      drillDetail: '中低速转弯前，主动把新外侧脚轻轻踏实并微抬旧外侧脚跟 1 秒，强迫 100% 体重真正完成左右转移。'
+      shortSummary: `片段中重心跨越雪板左右边缘的幅度偏小（仅 ${span.toFixed(1)}%），常见于单板换刃犹豫、只靠拧腰甩板而身体没真正倒向新刃。`,
+      praiseText: '滑行路线平稳，换刃时胆子放大一点把重心倒过去就丝滑了。',
+      focusHeadline: `换刃果断让重心跨过雪板（当前横移仅 ${span.toFixed(1)}%）`,
+      whyItMatters: '身体不敢跨过板心倒向新刃时，雪板只能长时间平着搓雪，很容易在换刃瞬间卡到旧刃摔跤。',
+      cue: '「别只靠脚硬拧板！先把胯和胸口整体向新弯内侧倾倒，雪板自然立起新刃！」',
+      drillTitle: '绿道“大步倾倒换刃”练 × 2趟',
+      drillDetail: '在宽缓绿道拉大转弯幅度，刻意感受每次换刃时骨盆明显从板的一侧平滑移到另一侧，再渐进压刃。'
     };
   }
 
-  // ② LEG PRESSURE & FLEXION (腿部施压)
+  // ② LEG PRESSURE & FLEXION (腿部施压与屈伸)
   if (cp.key === 'legPressure') {
-    const outKnee = raw.apexOutsideKneeDeg;
-    const inKnee = raw.apexInsideKneeDeg;
-    const asym = raw.legAsymmetryDeg; // positive = outside leg straighter/loaded, inside leg more flexed
-    const flexRange = raw.verticalPumpPct;
+    const knee = raw.apexPrimaryKneeDeg;
+    const pump = raw.verticalPumpPct;
     const [minK, maxK] = level.idealKneeDeg;
 
     if (status.id === 'good') {
       return {
         ...base,
-        measuredText: isSide ? `膝角 ${Math.round(outKnee)}° · 行程 ${flexRange.toFixed(0)}%` : `外膝 ${Math.round(outKnee)}° / 内膝 ${Math.round(inKnee)}°`,
-        proRangeText: `参考外膝 ${minK}°~${maxK}°`,
-        shortSummary: isSide
-          ? `弯中膝关节屈伸弹性到位（${Math.round(outKnee)}°），从引申到弯中下压有清晰的渐进蓄压行程（${flexRange.toFixed(0)}%），能稳稳吃住雪面反弹。`
-          : `弯中施压分配非常地道！外侧腿（${Math.round(outKnee)}°）稳稳撑住承重，内侧腿（${Math.round(inKnee)}°）主动屈膝让出空间，雪板咬雪很牢。`,
-        praiseText: isSide ? '腿部屈伸吸收与下压节奏非常扎实。' : '外侧腿主导施压、内腿收放自如，抓雪感很稳。',
-        focusHeadline: '巩固外侧腿渐进施压',
-        whyItMatters: '弯中稳压外侧板是抗住离心力、避免侧滑的核心动力源。',
-        cue: '「过滚落线稳稳踩实外侧脚掌，像把雪板压进雪里画铁轨！」',
-        drillTitle: '单腿外脚轻抬内板尾练',
-        drillDetail: '在宽缓蓝道弯中试着将内侧雪板板尾轻离雪面 3~5 厘米，感受外侧腿独立承压的扎实感。'
+        measuredText: `主膝 ${Math.round(knee)}° · 屈伸 ${pump.toFixed(0)}%`,
+        proRangeText: `参考膝角 ${minK}°~${maxK}°`,
+        shortSummary: `弯中膝关节弯曲蓄压非常到位（${Math.round(knee)}°），配合 ${pump.toFixed(0)}% 的引申-下压行程，既能稳稳吃住雪面颠簸又能把雪板压弯走刃。`,
+        praiseText: `膝角 ${Math.round(knee)}° 弹性充沛，屈伸施压节奏很地道。`,
+        focusHeadline: '巩固引申换刃与渐进压刃',
+        whyItMatters: '有节奏的膝踝屈伸能自动吸收雪包震动并释放雪板回弹。',
+        cue: '「换刃轻柔站高卸压，弯中渐进屈膝把板刃踩实！」',
+        drillTitle: '“起-压”节拍器走刃练',
+        drillDetail: '跟着节拍器在蓝道练“换刃引申—弯中渐进下压”，把腿部避震器用满。'
       };
     }
 
-    const tooStiff = outKnee > maxK + 6;
-    const insideWeighted = !isSide && asym < 2;
+    const tooStiff = knee > maxK + 5;
+    const lowPump = pump < 5.5;
     return {
       ...base,
-      measuredText: tooStiff
-        ? `腿部偏直 ${Math.round(outKnee)}°`
-        : insideWeighted
-        ? `外脚施压不足 (差 ${Math.round(asym)}°)`
-        : `屈伸过深 ${Math.round(outKnee)}°`,
-      proRangeText: `参考外膝 ${minK}°~${maxK}°`,
+      measuredText: tooStiff ? `腿部偏直 ${Math.round(knee)}°` : lowPump ? `缺屈伸变化 (${pump.toFixed(0)}%)` : `蹲姿偏深 ${Math.round(knee)}°`,
+      proRangeText: `参考 ${minK}°~${maxK}° · 屈伸 ≥ 7%`,
       shortSummary: tooStiff
-        ? `弯中支撑腿膝角偏直（${Math.round(outKnee)}°），整条腿像踩高跷一样僵硬，过雪包没缓冲也踩不弯雪板。`
-        : insideWeighted
-        ? `弯中内侧腿与外侧腿屈伸差不明显（外 ${Math.round(outKnee)}° vs 内 ${Math.round(inKnee)}°），疑似重心仍分给内侧板过多，外脚没踩死。`
-        : `弯中蹲得偏低过深（${Math.round(outKnee)}°）或屈伸变化太少，大腿发力效率偏低且出弯容易卡顿。`,
-      praiseText: '下盘有一定支撑力，微调外腿渐进下压就会抓雪很多。',
+        ? `弯中双腿膝角偏直（实测 ${Math.round(knee)}°），像“僵尸直腿”硬扛雪面，过颠簸容易弹跳、板刃也压不实。`
+        : lowPump
+        ? `滑行全程重心高低几乎不变（屈伸行程仅 ${pump.toFixed(1)}%），缺少“换刃引申减重 → 弯中下压施压”的弹性节奏。`
+        : `弯中蹲得偏低过深（${Math.round(knee)}°），容易大腿过早乳酸爆炸且换刃起身迟钝。`,
+      praiseText: '下盘支撑基础在线，把膝踝屈伸弹性调活会立刻丝滑一个档次。',
       focusHeadline: tooStiff
-        ? `加深踝膝弯曲施压（当前膝角 ${Math.round(outKnee)}° 偏直）`
-        : insideWeighted
-        ? '把 80% 压力果断踩实到外侧腿上！'
-        : `控制蹲姿弹性，别过度深蹲坐死（当前 ${Math.round(outKnee)}°）`,
+        ? `改掉“僵尸直腿”！弯中主动屈膝压刃（当前 ${Math.round(knee)}°）`
+        : lowPump
+        ? '加入“换刃引申 → 弯中下压”的腿部屈伸节奏'
+        : `留出腿部缓冲余量，别一口气蹲死（当前 ${Math.round(knee)}°）`,
       whyItMatters: tooStiff
-        ? '腿伸太直就失去了避震器和施压杠杆，一遇硬雪或雪包雪板就会弹跳打滑。'
-        : '双板转弯靠的是外侧雪板承重弯曲走弧线；如果体重还留在内侧脚，板尾就会一路横搓刹车。',
-      cue: insideWeighted
-        ? '「转左弯死踩右脚，转右弯死踩左脚！内脚轻到随时能抬起」'
-        : '「入弯微微站高卸压，弯中逐渐屈膝把外侧板踩弯压实！」',
-      drillTitle: insideWeighted ? '单脚外板鹤立练 (Javelin) × 2趟' : '“引申-下压”节奏踩弹簧练 × 2趟',
-      drillDetail: insideWeighted
-        ? '找一条缓绿道，每次转弯进入后半弯时故意把内侧雪板板头或板尾轻抬离雪 5 厘米滑 2 秒，立刻打通“纯外脚施压”的体感！'
-        : '滑行时默念“起（换刃伸展）— 压（弯中屈膝踩实）”，让双腿像弹簧一样随着转弯节奏有收有放。'
+        ? '单板膝盖伸太直就没有减震和施压杠杆，一压硬雪或雪包板刃立刻抖动侧滑。'
+        : '换刃时不会伸展减重、弯中不会渐进屈膝施压，会让换刃很沉重、板尾容易扫雪。',
+      cue: tooStiff
+        ? '「全程保持膝盖像弹簧微弯，前刃小腿顶鞋舌、后刃柔和屈膝吃住压力！」'
+        : '「换刃默念“起”微微站高减重，入弯默念“压”顺着弯道慢慢屈膝踩实！」',
+      drillTitle: '“起—压”动态屈伸换刃练 × 2趟',
+      drillDetail: '选一条缓坡，每次换刃过滚落线前先轻微伸展膝盖让雪板变轻，换完新刃后像压弹簧一样渐进屈膝把刃压稳。'
     };
   }
 
-  // ③ HIP ANGULATION (顶胯反弓)
-  if (cp.key === 'hipAngulation') {
-    if (isSide) {
-      const hf = raw.hipFoldDeg;
-      if (status.id === 'good') {
-        return {
-          ...base,
-          measuredText: `折髋 ${Math.round(hf)}°`,
-          proRangeText: '参考 108°~146°',
-          shortSummary: `侧面髋关节折叠角度合理（${Math.round(hf)}°），配合踝膝形成紧凑“三关节前屈”运动站姿，既有前压力又稳住核心。`,
-          praiseText: '髋部折叠与前送幅度协调，站姿干练有运动感。',
-          focusHeadline: '保持紧凑折髋站姿',
-          whyItMatters: '踝、膝、髋三关节协同折叠，是高速抗颠簸与快速换刃的基础。',
-          cue: '「收腹微折髋，屁股不下坠，换刃主动往前送胯！」',
-          drillTitle: '三关节同步屈伸热身',
-          drillDetail: '原地穿雪鞋做 10 次脚踝+膝盖+髋部同步微曲前压，感受重心始终压在前脚掌。'
-        };
-      }
-      const tooStraight = hf > 148;
-      return {
-        ...base,
-        measuredText: tooStraight ? `髋偏直 ${Math.round(hf)}°` : `折腰过深 ${Math.round(hf)}°`,
-        proRangeText: '参考 108°~146°',
-        shortSummary: tooStraight
-          ? `侧面看髋关节打开偏直（${Math.round(hf)}°），身体像直立棍子，既难向下施压也容易被离心力甩向后方。`
-          : `上身弯腰折髋偏深（${Math.round(hf)}°），像“鞠躬式”滑雪，容易造成撅屁股、核心卸力与视线偏低。`,
-        praiseText: '侧面轮廓清晰，把腰背和膝踝比例调匀马上帅很多。',
-        focusHeadline: tooStraight ? '微折髋入姿态，别直挺挺滑行' : '改掉“弯腰撅屁股”，挺胸用膝踝降重心',
-        whyItMatters: '只靠弯腰而不靠屈踝屈膝降重心，会让臀部往后跑进后座，立刃发力根本传不到脚下。',
-        cue: tooStraight ? '「微微屈膝收腹折髋，像随时准备抢断的篮球防守姿势！」' : '「挺起胸口看前方，靠弯脚踝和膝盖降重心，别弯腰撅屁股！」',
-        drillTitle: '篮球防守姿态滑行 × 2趟',
-        drillDetail: '在绿道全程保持“胸口微挺、脚踝顶鞋舌、屁股微收不后撅”的运动站姿，让雪友侧面再拍一段对比。'
-      };
-    }
-
-    // Front or Back: True Lateral Hip Angulation (顶胯反弓)
+  // ③ HIP PUSH & ALIGNMENT (顶胯与髋位对齐 — 单板核心！)
+  if (cp.key === 'hipPush') {
+    const fold = raw.hipFoldDeg;
     const ang = raw.hipAngulationDeg;
-    const [minA, maxA] = level.idealAngulationDeg;
+    const [minH, maxH] = level.idealHipFoldDeg;
+    const [minA] = level.idealAngulationDeg;
+
     if (status.id === 'good') {
       return {
         ...base,
-        measuredText: `反弓角 +${ang.toFixed(1)}°`,
-        proRangeText: `参考 +${minA}°~+${maxA}°`,
-        shortSummary: `弯中清晰呈现出“胯往弯内顶、上身向外立”的经典 C 型反弓（实测 +${ang.toFixed(1)}°）！既有立刃角度又能稳压外侧板，防侧滑能力很强。`,
-        praiseText: `顶胯反弓角达 +${ang.toFixed(1)}°，既有立刃倾角又没内倒，动作很漂亮！`,
-        focusHeadline: '稳固顶胯反弓 C 型骨架',
-        whyItMatters: '顶胯反弓让你在立起大刃角的同时，把体重依然垂直压在外侧雪板上不打滑。',
-        cue: '「胯向山坡内顶进去，外侧腰腹拉紧、外肩压住！」',
-        drillTitle: '摸外膝顶胯滑行',
-        drillDetail: '巩固右转左手轻触左膝外侧、左转右手轻触右膝外侧的反弓记忆。'
+        measuredText: isSide ? `顶胯折髋 ${Math.round(fold)}°` : `反弓 +${ang.toFixed(1)}° · 髋 ${Math.round(fold)}°`,
+        proRangeText: isSide ? `参考 ${minH}°~${maxH}° 不撅臀` : `参考反弓 ≥ +${minA}°`,
+        shortSummary: isSide
+          ? `侧面看髋部挺立顺畅（折髋角 ${Math.round(fold)}°），没有前刃“撅屁股”或后刃“坐马桶”折腰，体重直接传到板刃上！`
+          : `弯中髋部推进与反弓角度清晰（+${ang.toFixed(1)}°），立刃扎实又没整个人硬倒，单板走刃姿态很酷！`,
+        praiseText: '髋位对齐扎实、顶胯舒展不撅屁股，刃角抓雪很稳。',
+        focusHeadline: '稳固前刃顶胯与后刃立背框架',
+        whyItMatters: '髋部是单板全身最重的质心块，髋在哪压，刃就在哪咬雪。',
+        cue: '「前刃皮带扣向前上方顶出去，后刃立直脊柱别坐出雪板！」',
+        drillTitle: '前刃顶胯 + 后刃贴墙巩固练',
+        drillDetail: '继续保持前刃收臀顶胯、后刃挺胸立背的清晰肌肉记忆。'
       };
     }
 
-    const banking = ang < 4 && raw.peakLegTiltDeg > 11;
+    const buttOutOrToilet = fold < minH - 4;
+    const banking = !isSide && ang < minA - 2;
     return {
       ...base,
-      measuredText: banking ? `整身内倒 (${ang.toFixed(1)}°)` : `顶胯不足 +${ang.toFixed(1)}°`,
-      proRangeText: `参考 +${minA}°~+${maxA}°`,
-      shortSummary: banking
-        ? `弯中双腿倾斜 ${Math.round(raw.peakLegTiltDeg)}°，但髋部反弓角仅 ${ang.toFixed(1)}°——属于初中级最高频的“整个人内倒 (Banking)”：肩膀和胯一起往坡里倒，外板抓不住雪极易侧滑！`
-        : `弯中髋部向弯内主动顶出幅度偏浅（反弓角 ${ang.toFixed(1)}°，参考 ${minA}°~${maxA}°），雪板立刃角度不够深，转弯偏飘。`,
-      praiseText: '已经敢于向弯内倾倒，把上身稍微“掰回山下”就能秒出帅气反弓！',
-      focusHeadline: banking ? `改掉整身内倒！弯中主动顶胯立上身（反弓仅 ${ang.toFixed(1)}°）` : `加强弯中顶胯反弓（当前 ${ang.toFixed(1)}°）`,
-      whyItMatters: '整个人像木板一样往里倒时，重心会掉到内侧雪板上，外侧雪板瞬间失压打滑，坡一陡就会侧滑摔屁股墩。',
-      cue: '「胯往弯心里顶进去，同时外侧肩膀往下压、上身向山下立回来，身体折出 C 字！」',
-      drillTitle: '摸外膝顶胯滑行 (Outside Hand to Knee) × 2趟',
-      drillDetail: '中低速转弯时，转左弯让右手去摸右膝外侧，转右弯让左手去摸左膝外侧——这个动作会自动强迫你顶出髋部、压住外肩、立直上身，一趟见效！'
+      measuredText: buttOutOrToilet ? `折腰/撅臀 (${Math.round(fold)}°)` : `顶胯不足 (${ang.toFixed(1)}°)`,
+      proRangeText: isSide ? `参考 ${minH}°~${maxH}°` : `参考反弓 ≥ +${minA}°`,
+      shortSummary: buttOutOrToilet
+        ? `检测到明显折髋弯腰（折髋角仅 ${Math.round(fold)}°，参考 ≥ ${minH}°）——单板最常见表现为前刃“撅屁股不顶胯”或后刃“坐马桶塌腰”，导致雪板立不起刃、极易侧滑！`
+        : banking
+        ? `弯中顶胯反弓偏浅（仅 ${ang.toFixed(1)}°），身体倾向于直板内倒，雪板抓雪容错率偏低。`
+        : `髋部发力推进偏直硬（${Math.round(fold)}°），入弯缺少主动送胯立刃的感觉。`,
+      praiseText: '基础平衡不错，把髋部往前上方多顶出 5 厘米姿态立刻变高级！',
+      focusHeadline: buttOutOrToilet
+        ? `改掉撅屁股/坐马桶！立直上身主动顶胯（当前折髋 ${Math.round(fold)}°）`
+        : `加强弯中主动顶胯立刃（当前反弓 ${ang.toFixed(1)}°）`,
+      whyItMatters: '单板只要一弯腰撅屁股，全身重量就会掉到雪板边缘外面，前刃抓不住雪、后刃一遇硬雪直接屁股着地！',
+      cue: '「前刃把皮带扣主动往前上方顶出、小腿紧贴鞋舌；后刃立直腰背像靠椅背滑，绝不折腰撅屁股！」',
+      drillTitle: '前刃顶胯“贴墙滑行”练 × 2趟',
+      drillDetail: '在绿道专练前刃：收紧臀大肌把胯向前顶过脚尖上方，同时肩背立直不前趴；练后刃时挺胸抬头靠屈膝与勾脚尖控刃，立刻告别撅屁股与坐马桶！'
     };
   }
 
-  // ④ UPPER-LOWER SEPARATION & POSTURE (上下身分离 / 防内倒甩肩)
-  if (cp.key === 'separation') {
+  // ④ ANTI-COUNTER-ROTATION & SHOULDER ALIGNMENT (防反拧与肩板对齐)
+  if (cp.key === 'antiCounter') {
     if (isSide) {
-      const diff = raw.shinTorsoDiffDeg;
+      const torso = raw.torsoForwardDeg;
       if (status.id === 'good') {
         return {
           ...base,
-          measuredText: `小腿-躯干差 ${Math.round(diff)}°`,
-          proRangeText: `参考 ≤ ${level.maxShinTorsoDiffDeg}°`,
-          shortSummary: `小腿前倾角（${Math.round(raw.shinLeanDeg)}°）与躯干前倾角（${Math.round(raw.torsoForwardDeg)}°）几乎保持平行（仅差 ${Math.round(diff)}°），是最省力高效的侧面教科书框架。`,
-          praiseText: '小腿与脊柱倾角高度平行，姿态干净协调。',
-          focusHeadline: '保持小腿与躯干平行姿',
-          whyItMatters: '小腿和上身保持平行，能保证重心稳在雪板甜点区不乱晃。',
-          cue: '「小腿往前顶多少，上身就自然跟多少，绝不单独弯腰或后仰」',
-          drillTitle: '镜面/侧面三关节同步练',
-          drillDetail: '滑行中留意自己影子或侧面视频，保持小腿线与后背线始终近似平行。'
+          measuredText: `脊柱前倾 ${Math.round(torso)}°`,
+          proRangeText: '参考 8°~28° 立直稳态',
+          shortSummary: `侧面躯干保持稳健立直（前倾 ${Math.round(torso)}°），核心绷住不乱晃，发力传递高效。`,
+          praiseText: '躯干挺立干练，核心控制非常稳。',
+          focusHeadline: '保持核心立直不弯腰',
+          whyItMatters: '躯干立稳了，下肢换刃才不会被上半身惯性拖偏。',
+          cue: '「胸口自然打开，用下肢屈伸而不是弯腰来找平衡！」',
+          drillTitle: '抱胸/抓裤缝核心稳态滑行',
+          drillDetail: '缓坡双手轻贴裤缝滑行，体会纯靠下肢立刃转弯的利落感。'
         };
       }
-      const leaningOver = raw.torsoForwardDeg > raw.shinLeanDeg + 8;
       return {
         ...base,
-        measuredText: leaningOver ? `上身过趴 (差 ${Math.round(diff)}°)` : `上身后仰 (差 ${Math.round(diff)}°)`,
-        proRangeText: `参考 ≤ ${level.maxShinTorsoDiffDeg}°`,
-        shortSummary: leaningOver
-          ? `躯干前趴角度（${Math.round(raw.torsoForwardDeg)}°）远大于小腿前倾（${Math.round(raw.shinLeanDeg)}°），属于“弯腰不弯踝”，力量压不到鞋舌上。`
-          : `躯干比小腿明显直立/后仰（差 ${Math.round(diff)}°），遇到加速段极易被惯性甩进后座。`,
-        praiseText: '上下半身协调基础不错，同步一下小腿与脊柱角度即可。',
-        focusHeadline: leaningOver ? '挺起上身，让脚踝多前折（别只靠弯腰）' : '上身顺着斜坡微微前跟，别后仰抗拒坡度',
-        whyItMatters: '小腿和脊柱角度一旦脱节，不是弯腰撅屁股就是后仰坐后座，都会让发力链断掉。',
-        cue: leaningOver ? '「别低头弯腰！抬头看前方 10 米，用小腿去顶鞋舌！」' : '「顺着山坡倾角微微前探胸口，敢把身体交到雪板前方！」',
-        drillTitle: '斜坡平行站姿定格练 × 2趟',
-        drillDetail: '在斜坡上站定先找到“后背与小腿平行”的感觉，滑行中用核心轻轻锁住这个夹角完成 6 个弯。'
+        measuredText: `躯干前趴 ${Math.round(torso)}°`,
+        proRangeText: '参考 8°~28°',
+        shortSummary: `侧面检测到上半身明显前趴折腰（前倾 ${Math.round(torso)}°），容易联动引发撅屁股或坐马桶，换刃动作变笨重。`,
+        praiseText: '滑行敢于发力，把胸口抬正立起马上帅很多。',
+        focusHeadline: `挺起上半身，改掉弯腰前趴（当前前倾 ${Math.round(torso)}°）`,
+        whyItMatters: '弯腰低头会让核心散掉、视线变短，遇到陡一点的雪道更容易慌张摔倒。',
+        cue: '「抬头看前方 10 米，把胸口挺正，靠弯膝盖而不是弯腰来降重心！」',
+        drillTitle: '抓裤缝立背滑行 × 2趟',
+        drillDetail: '在缓坡双手轻贴雪裤外侧滑行 2 趟，强迫脊柱挺立、抬头看远方，迅速修正前趴习惯。'
       };
     }
 
-    // Front or Back: Shoulder leveling & anti-counter-rotation
     const shTilt = raw.shoulderTiltDeg;
-    const torsoSway = raw.upperSwayDeg;
+    const upperTwist = raw.upperSwayDeg;
     if (status.id === 'good') {
       return {
         ...base,
         measuredText: `肩倾 ${shTilt.toFixed(1)}°`,
         proRangeText: `参考 ≤ ${level.maxShoulderTiltDeg}°`,
-        shortSummary: isBack
-          ? `从背面看双肩线稳定水平（仅倾 ${shTilt.toFixed(1)}°），下肢左右摆动换刃时上半身安静朝向山下，完全没有新手常见的“甩肩膀硬拧”。`
-          : `正面看弯中双肩基本水平（倾角 ${shTilt.toFixed(1)}°），上身稳稳面向滚落线，上下身分离度很赞！`,
-        praiseText: `双肩水平控在 ${shTilt.toFixed(1)}° 内，上下身分离干净不甩肩。`,
-        focusHeadline: '保持安静上身与水平双肩',
-        whyItMatters: '上身越安静朝山下，下肢换刃就越快、越不容易被甩飞。',
-        cue: '「雪服拉链永远对着山底，只让腰以下像雨刮器左右摆！」',
-        drillTitle: '端雪杖方向盘面向山下练',
-        drillDetail: '双手平举双杖对着山底水平线滑行，巩固上下身分离的肌肉记忆。'
+        shortSummary: `弯中双肩平稳对齐（倾斜仅 ${shTilt.toFixed(1)}°），换刃时没有用甩肩膀、拧麻花来硬带雪板，滑行非常干净！`,
+        praiseText: `双肩水平控在 ${shTilt.toFixed(1)}° 内，肩板对齐无反拧。`,
+        focusHeadline: '继续保持肩板一线不反拧',
+        whyItMatters: '肩膀与雪板保持对齐，换刃才丝滑不卡刃、出弯板尾不乱甩。',
+        cue: '「双肩像焊在雪板正上方，前肩轻带入弯，后肩绝不反甩！」',
+        drillTitle: '抓裤缝肩板对齐巩固练',
+        drillDetail: '保持换刃时上半身安静跟随，不靠甩臂借力。'
       };
     }
     return {
       ...base,
-      measuredText: `肩倾偏大 ${shTilt.toFixed(1)}°`,
+      measuredText: `肩倾/反拧 ${shTilt.toFixed(1)}°`,
       proRangeText: `参考 ≤ ${level.maxShoulderTiltDeg}°`,
-      shortSummary: `弯中双肩倾斜达 ${shTilt.toFixed(1)}°（参考 ≤ ${level.maxShoulderTiltDeg}°），内侧肩明显下坠或跟随转弯大幅甩动，带动上身倾倒破坏了外脚抓雪。`,
-      praiseText: '转弯节奏流畅，把内侧肩膀托起来稳住上半身会更利落。',
-      focusHeadline: `稳住水平双肩，改掉内侧肩下坠/甩肩（当前 ${shTilt.toFixed(1)}°）`,
-      whyItMatters: '内侧肩一掉下去，整个上半身重量就会倒向山坡里，不仅抢走外脚压力，还会导致出弯拧麻花失衡。',
-      cue: '「双手平端一根隐形长棍，滑左滑右都让长棍始终平行于山底水平线！」',
-      drillTitle: '双手平举雪杖当方向盘 × 2趟',
-      drillDetail: '把两根雪杖横着双手平端在胸前，强迫雪杖全程平行于地平线且正对山下，只靠双腿旋转和顶胯完成转弯——2 趟彻底治好甩肩和掉内肩！'
+      shortSummary: `检测到弯中双肩大幅倾斜或拧动（肩倾 ${shTilt.toFixed(1)}°，上身摆幅 ${Math.round(upperTwist)}°），存在单板初中级最常见的“反拧 / 甩后手强拧转弯”倾向。`,
+      praiseText: '转弯果断，把乱甩的肩膀和后手收稳立刻从新手变进阶范儿！',
+      focusHeadline: `戒掉甩肩反拧！稳住双肩与雪板对齐（当前肩倾 ${shTilt.toFixed(1)}°）`,
+      whyItMatters: '用上半身反方向猛甩来强拧雪板，会让板尾剧烈搓雪失速，甚至在换刃时直接“推后刃变卡前刃”摔大跤。',
+      cue: '「双手抓稳雪裤裤缝！肩膀和雪板始终保持一条直线，靠前脚和顶胯带动转弯！」',
+      drillTitle: '抓裤缝防反拧滑行 × 2趟',
+      drillDetail: '接下来 2 趟全程把两只手轻贴在雪裤外侧裤缝上不离开，强迫自己放弃甩手借力，体会肩、髋、板整体联动转弯的丝滑感！'
     };
   }
 
-  // ⑤ PARALLEL LEGS / ANTI A-FRAME & STANCE (双腿平行 / 防内八字)
-  if (cp.key === 'parallelStance') {
-    if (isSide) {
-      const split = raw.sideFootSplitPct;
-      if (status.id === 'good') {
-        return {
-          ...base,
-          measuredText: `双脚同步度良好`,
-          proRangeText: '参考前后错位适中',
-          shortSummary: `侧面看双膝与双脚高度和前后间距协调（错位 ${split.toFixed(1)}%），没有明显拖脚或前后劈叉失衡。`,
-          praiseText: '双腿同步紧凑，前后位置保持得非常稳健。',
-          focusHeadline: '保持紧凑同步的双脚站姿',
-          whyItMatters: '双脚紧凑同步，换刃瞬间才不会出现“一前一后剪刀脚”。',
-          cue: '「内侧雪板微微领先半个鞋头即可，双膝始终同步屈伸！」',
-          drillTitle: '同步小跳换刃练',
-          drillDetail: '缓坡感受双脚同时轻推雪面完成换刃，防止单脚拖在后面。'
-        };
-      }
-      return {
-        ...base,
-        measuredText: `前后错脚偏大 ${split.toFixed(1)}%`,
-        proRangeText: '参考 ≤ 18% 身高',
-        shortSummary: `侧面检出两脚前后拉得较开（错位 ${split.toFixed(1)}%），内侧脚或后脚明显拖拉，容易在弯中引发剪刀脚或外脚踩不实。`,
-        praiseText: '行进姿态稳定，把拖在后面的那只脚稍微收回来一点就更利落。',
-        focusHeadline: '收紧前后脚错位，避免拖脚剪刀步',
-        whyItMatters: '一只脚拉在后面太远会把骨盆拧偏，导致外侧腿使不上劲、换刃卡顿。',
-        cue: '「时刻感觉两只雪鞋鞋跟差不多齐平，内脚只自然领先半只鞋长！」',
-        drillTitle: '双脚并排小半径滑行 × 2趟',
-        drillDetail: '在缓绿道有意识把两只脚前后对齐收紧，体会双腿同步滚动立刃的轻快感。'
-      };
-    }
-
-    // Front or Back: Anti A-Frame & Parallel Shins
+  // ⑤ STANCE & KNEE ALIGNMENT (站姿与双膝空间)
+  if (cp.key === 'stanceKnees') {
     const ratio = raw.kneeAnkleRatio;
-    const shinDiff = raw.shinParallelDiffDeg;
-    const isAFrame = ratio < level.minParallelRatio;
-    const isWide = raw.ankleWidthPct > 28;
-
+    const stanceW = raw.stanceWidthPct;
     if (status.id === 'good') {
       return {
         ...base,
-        measuredText: `膝踝比 ${ratio.toFixed(2)} · 夹角差 ${Math.round(shinDiff)}°`,
-        proRangeText: `参考 ≥ ${level.minParallelRatio.toFixed(2)}`,
-        shortSummary: `弯中双小腿几乎完全平行（夹角差仅 ${Math.round(shinDiff)}°，膝踝比 ${ratio.toFixed(2)}），没有初学者常见的内八字/X型膝（A-Frame），双板同步立刃非常帅！`,
-        praiseText: '双小腿像铁轨一样平行同步，完全没有内八字磕膝盖。',
-        focusHeadline: '继续保持铁轨般平行的双小腿',
-        whyItMatters: '双小腿平行立刃代表内外双板刃角一致，走刃最顺滑不打架。',
-        cue: '「内侧膝盖主动往弯心里推，双小腿全程保持平行铁轨！」',
-        drillTitle: '小脚趾滚刃平行练',
-        drillDetail: '入弯时特别留意内侧脚的小脚趾一侧主动压向雪面，让内板和外板同步立刃。'
+        measuredText: isSide ? `站距 ${Math.round(stanceW)}% 身高` : `双膝比 ${ratio.toFixed(2)}`,
+        proRangeText: isSide ? '站距稳健对称' : '参考 ≥ 0.80 无内扣',
+        shortSummary: `双脚站距与双膝支撑空间协调稳固（膝踝比 ${ratio.toFixed(2)}），没有双膝内塌，能均匀分配板头板尾支撑力。`,
+        praiseText: '下盘站姿宽窄适中、双膝支撑稳健不内扣。',
+        focusHeadline: '保持舒展对称的下盘站姿',
+        whyItMatters: '双膝微外展留出空间，不仅保护半月板，还能让压刃发力更直接。',
+        cue: '「双膝微微向脚尖外侧打开，像稳稳扎马步踩在雪板上！」',
+        drillTitle: '微外展双膝压刃热身',
+        drillDetail: '上雪前穿板感受两膝朝向与固定器角度一致、不向内磕碰。'
       };
     }
-
+    const knockKnees = !isSide && ratio < 0.78;
     return {
       ...base,
-      measuredText: isAFrame ? `内八字倾向 (比 ${ratio.toFixed(2)})` : isWide ? `站距偏宽 (${Math.round(raw.ankleWidthPct)}%)` : `双腿不同步 (差 ${Math.round(shinDiff)}°)`,
-      proRangeText: `参考比 ≥ ${level.minParallelRatio.toFixed(2)}`,
-      shortSummary: isAFrame
-        ? `弯中双膝间距明显窄于双踝间距（膝踝比 ${ratio.toFixed(2)}），检出初中级极常见的“内八字 / X型膝 (A-Frame)”——内侧膝盖向里塌陷，内侧板平着滑没立起刃！`
-        : `双小腿倾斜角不够同步（左右夹角差 ${Math.round(shinDiff)}°）或双脚站得偏宽，影响双板同时切雪走刃。`,
-      praiseText: '外腿立刃意识不错，把内侧膝盖主动往弯心方向送出去就立刻变平行！',
-      focusHeadline: isAFrame
-        ? `消除内八字/X型膝（膝踝比 ${ratio.toFixed(2)}，内膝往里扣了）`
-        : `让双小腿同步平行立刃（当前夹角差 ${Math.round(shinDiff)}°）`,
-      whyItMatters: isAFrame
-        ? '内膝一往外腿磕，内侧雪板就立不起外刃甚至卡住外侧板，让你在平缓雪道上都很难把板子并平行。'
-        : '两只脚站太宽或小腿倾角不一致，会让双板走两条不同弧线，互相别着劲减速。',
-      cue: '「入弯把内侧膝盖主动往弯心方向推，用内脚小脚趾一侧压雪，双膝中间永远留一拳宽！」',
-      drillTitle: '双膝留一拳 + 内脚小脚趾滚刃练 × 2趟',
-      drillDetail: '绿道/蓝道中速滑行，想象两膝间夹着一个排球不挤扁，每次入弯故意让内侧脚的小脚趾往下压、带动内膝倒进弯心，瞬间告别 A-Frame！'
+      measuredText: knockKnees ? `双膝略内扣 (${ratio.toFixed(2)})` : `站姿同步待收紧`,
+      proRangeText: '参考膝踝比 ≥ 0.80',
+      shortSummary: knockKnees
+        ? `弯中双膝间距明显窄于两脚踝间距（比值 ${ratio.toFixed(2)}），双膝有向内塌陷（X型内扣）趋势，发力卸掉且容易伤膝盖。`
+        : `两腿屈伸同步性与站姿支撑略不均衡，前后脚协同还可进一步收稳。`,
+      praiseText: '站姿基础稳定，微调双膝朝向就能让压刃更扎实。',
+      focusHeadline: knockKnees ? `打开双膝空间，改掉弯中膝盖内扣（比值 ${ratio.toFixed(2)}）` : '理顺前后腿同步屈伸协同',
+      whyItMatters: knockKnees
+        ? '双膝往里塌会让重心锁死、压不住板刃，高速颠簸时还会给膝关节内侧韧带带来额外压力。'
+        : '前后腿配合不同步会让雪板扭转不均匀、出弯不稳。',
+      cue: '「双膝顺着固定器脚尖方向微微向外撑开，绝不往中间磕！」',
+      drillTitle: '“膝对脚尖”缓坡压刃练 × 2趟',
+      drillDetail: '在绿道滑行时时刻留意膝盖朝向正对雪鞋脚尖上方，前刃用两膝共同轻压鞋舌、后刃共同稳收，护膝又稳刃！'
     };
   }
 
-  // ⑥ HANDS READY POSITION & HEAD/CORE STABILITY (手位与稳定)
-  const handsOk = isSide ? raw.handsForwardPct >= 5 : raw.handsFrameScore >= 76;
-  const headStable = raw.headStabilityScore >= 76;
+  // ⑥ HANDS BALANCE & GAZE STABILITY (手位平衡与视线)
+  const handsScore = raw.handsCalmScore;
+  const headScore = raw.headStabilityScore;
   if (status.id === 'good') {
     return {
       ...base,
-      measuredText: isSide ? `前架 +${raw.handsForwardPct.toFixed(1)}% · 稳态 ${raw.headStabilityScore}分` : `手位 ${raw.handsFrameScore}分 · 稳态 ${raw.headStabilityScore}分`,
-      proRangeText: '双手前架 · 视线稳看前方',
-      shortSummary: `双手稳稳端在体前平衡框内，核心与头部起伏平稳（${raw.headStabilityScore}分），给足了前方重心引导和换刃节奏感。`,
-      praiseText: '双手前架利落、头部安静不晃，整体滑行气质很稳。',
-      focusHeadline: '保持双手前架与稳定视线',
-      whyItMatters: '手放在前面，重心就天然跟着往前走，不会无意识坐后座。',
-      cue: '「余光始终能看见两只手套，眼睛盯着前面 10 米雪道！」',
-      drillTitle: '无杖端盘子前架滑行',
-      drillDetail: '偶尔不拿雪杖滑 1 趟，双手端在身前，强化独立靠下肢平衡的能力。'
+      measuredText: `手位 ${handsScore}分 · 视线稳态 ${headScore}分`,
+      proRangeText: '双手稳架板头尾 · 目视前方',
+      shortSummary: `双手自然垂稳在雪板板头/板尾上方（${handsScore}分），没有大风车乱甩手臂，头部视线平稳（${headScore}分），滑行范儿很轻松！`,
+      praiseText: '手臂安静不乱挥、视线稳看前方，整体节奏很松弛。',
+      focusHeadline: '保持轻松手位与提前看路',
+      whyItMatters: '眼睛看哪、前手引向哪，单板就会自然往哪走，手臂越安静换刃越利落。',
+      cue: '「前手轻指目标方向，后手自然垂稳，眼睛提前看前方 8~10 米！」',
+      drillTitle: '前手指路滑行练',
+      drillDetail: '滑行时用前手轻指下一个弯的落点，让眼神和肩线提前引导转弯。'
     };
   }
 
+  const flailing = handsScore < 76;
   return {
     ...base,
-    measuredText: !handsOk ? (isSide ? `手位偏后 (${raw.handsForwardPct.toFixed(1)}%)` : `手位下垂/甩臂 (${raw.handsFrameScore}分)`) : `上下起伏偏大 (${raw.headStabilityScore}分)`,
-    proRangeText: '手端体前腰胸间 · 视线平稳',
-    shortSummary: !handsOk
-      ? `检测到双手下垂在体侧偏后或转弯时向外乱甩，容易顺带把上半身重心往后拽、破坏换刃点杖节奏。`
-      : `滑行过程中头部和躯干起伏晃动偏大（稳态 ${raw.headStabilityScore}分），可能是过度低头盯雪板或靠猛站起换刃。`,
-    praiseText: '主干动作清晰，把手抬回身前视野里立刻就会稳一圈。',
-    focusHeadline: !handsOk ? '把双手稳稳端回身体前方（别垂手或往后甩）' : '抬头看前方 10 米，减少躯干大幅乱晃',
-    whyItMatters: !handsOk
-      ? '“手往哪掉，重心就往哪跑”——只要有一只手掉到屁股后面，你的体重瞬间就会被拽进后座！'
-      : '一直低头盯板头会让你提前恐慌僵硬，也看不清前方坡度变化。',
-    cue: !handsOk ? '「双手像端着一杯热拿铁稳在体前，转弯全程余光都能看见两只手套！」' : '「下巴微抬看前方 10 米雪道，让双腿在稳定的头部下面吸收颠簸！」',
-    drillTitle: '端托盘前架滑行 × 2趟',
-    drillDetail: '把双手自然抬到肚脐到胸口之间、比肩略宽，想象正稳稳端着一盘满杯热咖啡滑下雪道，手肘微曲不向后掉，2 趟就会发现重心瞬间稳得多！'
+    measuredText: flailing ? `手臂乱挥 (${handsScore}分)` : `视线/头晃 (${headScore}分)`,
+    proRangeText: '手稳在腰胯旁 · 抬头看远方',
+    shortSummary: flailing
+      ? `检测到手臂明显举高挥舞或单手外甩（手位 ${handsScore}分），这种“大风车手”不仅影响美感，还会顺带引发上半身反拧破坏压刃。`
+      : `滑行中头部相对肩部晃动偏大（稳态 ${headScore}分），常见于紧张低头盯雪板，会让你动作变僵硬。`,
+    praiseText: '主干滑行节奏不错，把乱飞的手收回来立刻稳重又好看！',
+    focusHeadline: flailing ? `收住“大风车手”！把双手稳在腰胯附近（手位 ${handsScore}分）` : '抬头看前方 8~10 米，戒掉低头盯雪板',
+    whyItMatters: flailing
+      ? '手臂一乱挥，上半身转动惯量瞬间把雪板带偏，越甩手越失衡、越容易卡刃。'
+      : '一直低头看脚下会让你对坡度变化反应慢半拍，同时不自觉把腰弯下去。',
+    cue: flailing
+      ? '「把两只手收稳在板头板尾上方腰胯高度，像随时能摸到裤缝一样安静！」'
+      : '「下巴抬平盯住前方 10 米你想去的位置，别再低头看脚下的雪板！」',
+    drillTitle: flailing ? '抓裤缝/端稳双手滑行 × 2趟' : '“前手指路看远方”滑行 × 2趟',
+    drillDetail: flailing
+      ? '在绿道全程双手轻触裤缝或稳稳悬在板头板尾上方 20 厘米处，禁止高举过肩，2 趟彻底改掉大风车手！'
+      : '滑行前先选定下方 15 米处的一个雪道标志物，眼睛盯着它用前手轻指滑过去，强迫视线抬离雪板。'
   };
 }

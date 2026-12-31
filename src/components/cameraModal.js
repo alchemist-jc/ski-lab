@@ -7,17 +7,13 @@ function getSkiGuideSvg(angle = 'front') {
     return `
       <svg class="camera-guide-svg" viewBox="0 0 360 450" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d="M22 46V22H46M314 22H338V46M22 404V428H46M314 428H338V404" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"/>
-        <!-- Slope ground line -->
         <line x1="28" y1="364" x2="332" y2="392" stroke="rgba(255,255,255,0.58)" stroke-width="1.6" stroke-dasharray="6 5"/>
-        <!-- Parallel shin & spine reference lines -->
         <line x1="158" y1="364" x2="182" y2="292" stroke="#FF5A1F" stroke-width="2.4" stroke-dasharray="5 4"/>
         <line x1="152" y1="244" x2="186" y2="160" stroke="#38BDF8" stroke-width="2.4" stroke-dasharray="5 4"/>
-        <!-- COM vertical plumb -->
         <line x1="176" y1="184" x2="176" y2="376" stroke="rgba(56,189,248,0.52)" stroke-width="1.5" stroke-dasharray="4 4"/>
-        <!-- Head target -->
         <circle cx="196" cy="134" r="21" stroke="#38BDF8" stroke-width="2" stroke-dasharray="5 4"/>
-        <text x="180" y="40" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800">侧面横拍 (Side) · 查坐后座与小腿顶鞋舌</text>
-        <text x="180" y="414" text-anchor="middle" fill="rgba(255,255,255,0.82)" font-size="11">雪友站雪道旁 5~8 米横移跟拍 · 头盔到雪鞋完整入镜</text>
+        <text x="180" y="40" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800">侧面横拍 (Side) · 查前脚重心、顶胯与防坐马桶</text>
+        <text x="180" y="414" text-anchor="middle" fill="rgba(255,255,255,0.82)" font-size="11">道边横移拍摄 · 哪怕人物较远也会自动追焦放大分析</text>
       </svg>
     `;
   }
@@ -25,32 +21,24 @@ function getSkiGuideSvg(angle = 'front') {
     return `
       <svg class="camera-guide-svg" viewBox="0 0 360 450" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d="M22 46V22H46M314 22H338V46M22 404V428H46M314 428H338V404" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"/>
-        <!-- Fall line center corridor -->
         <line x1="180" y1="74" x2="180" y2="386" stroke="rgba(56,189,248,0.45)" stroke-width="1.5" stroke-dasharray="6 5"/>
-        <!-- Parallel ski rails hint -->
-        <line x1="152" y1="305" x2="136" y2="382" stroke="#FF5A1F" stroke-width="2.2" stroke-dasharray="5 4"/>
-        <line x1="208" y1="305" x2="192" y2="382" stroke="#FF5A1F" stroke-width="2.2" stroke-dasharray="5 4"/>
-        <!-- Level shoulder bar -->
+        <line x1="138" y1="366" x2="222" y2="366" stroke="#FF5A1F" stroke-width="2.6" stroke-dasharray="5 4"/>
         <line x1="136" y1="186" x2="224" y2="186" stroke="#38BDF8" stroke-width="2.2" stroke-dasharray="5 4"/>
         <circle cx="180" cy="144" r="20" stroke="#38BDF8" stroke-width="2" stroke-dasharray="5 4"/>
-        <text x="180" y="40" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800">背面跟拍 (Back) · 查换刃重心与双腿平行</text>
-        <text x="180" y="414" text-anchor="middle" fill="rgba(255,255,255,0.82)" font-size="11">距雪友正后方约 6~8 米跟滑拍摄 · 录 1~2 个完整左右弯</text>
+        <text x="180" y="40" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800">背面跟拍 (Back) · 查连续换刃与防甩后手</text>
+        <text x="180" y="414" text-anchor="middle" fill="rgba(255,255,255,0.82)" font-size="11">雪友后方跟拍 1~2 个 S 弯 · 远景树林也能自动锁定滑手</text>
       </svg>
     `;
   }
   return `
     <svg class="camera-guide-svg" viewBox="0 0 360 450" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M22 46V22H46M314 22H338V46M22 404V428H46M314 428H338V404" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"/>
-      <!-- C-shape angulation guide -->
       <path d="M192 146 L176 240 L214 368" stroke="#FF5A1F" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
-      <!-- Shoulder level line -->
       <line x1="138" y1="176" x2="230" y2="176" stroke="#38BDF8" stroke-width="2" stroke-dasharray="5 4"/>
-      <!-- Head target -->
       <circle cx="184" cy="134" r="20" stroke="#38BDF8" stroke-width="2" stroke-dasharray="5 4"/>
-      <!-- Ground line -->
       <line x1="42" y1="376" x2="318" y2="376" stroke="rgba(255,255,255,0.52)" stroke-width="1.5" stroke-dasharray="6 5"/>
-      <text x="180" y="40" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800">正面迎拍 (Front) · 查顶胯反弓与外脚施压</text>
-      <text x="180" y="414" text-anchor="middle" fill="rgba(255,255,255,0.82)" font-size="11">停在弯下安全处迎面拍摄 · 清晰收入 1~2 个完整转弯</text>
+      <text x="180" y="40" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800">正面迎拍 (Front) · 查换刃过板与防反拧</text>
+      <text x="180" y="414" text-anchor="middle" fill="rgba(255,255,255,0.82)" font-size="11">停在下坡安全处迎面拍 1~2 个完整前后刃切换</text>
     </svg>
   `;
 }

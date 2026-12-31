@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "SkiLab · 滑雪实验室",
+  "name": "SkiLab · 单板滑雪实验室",
   "short_name": "SkiLab",
-  "description": "面向年轻滑雪爱好者的三视角 AI 骨骼评分与战报分享 PWA：离线 33 关节识别、侧面/正面/背面专业分析重心转移/腿部施压/顶胯反弓，雪场无网也能用。",
+  "description": "面向年轻单板雪友的离线 AI 骨骼评测 PWA：支持远景小人物高清追焦放大、点人纠偏、侧面/正面/背面动态视角识别、片段框选与高清战报分享。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

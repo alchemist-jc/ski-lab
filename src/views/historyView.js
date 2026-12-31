@@ -1,4 +1,4 @@
-import { TURN_PHASES, getAngleShort, getLevelById } from '../core/skiConstants.js';
+import { TURN_PHASES, getAngleShort, getLevelById, getStanceById } from '../core/skiConstants.js';
 import { ICONS, escapeHtml, formatDateTime, formatShortDate } from '../components/icons.js';
 import { mountReportView } from '../components/reportView.js';
 import { openShareModal } from '../components/shareModal.js';
@@ -46,7 +46,6 @@ export function renderHistoryView(container, ctx) {
     const allRuns = state.runs || [];
     const filtered = angleFilter === 'all' ? allRuns : allRuns.filter((r) => r.angle === angleFilter);
 
-    // Pick two runs of the same filter for side-by-side comparison if >= 2 exist
     const latestRun = filtered[0] || null;
     const earlierRun = filtered.length >= 2 ? filtered[filtered.length - 1] : null;
     const deltaScore = latestRun && earlierRun ? (latestRun.metrics?.total || 0) - (earlierRun.metrics?.total || 0) : null;
@@ -62,8 +61,8 @@ export function renderHistoryView(container, ctx) {
       <div class="stack-lg" id="history-root">
         <div class="row-between" style="flex-wrap:wrap;gap:10px;">
           <div>
-            <h1 class="section-heading">历史分析与同帧对比</h1>
-            <p class="section-sub">无需打卡、随时回看与对比你的滑行动作，一键再生成分享海报</p>
+            <h1 class="section-heading">单板历史分析与同帧对比</h1>
+            <p class="section-sub">无需打卡、随时回看与对比你的滑行动作，一键再生成追焦分享海报</p>
           </div>
           <div class="segmented" id="hist-angle-filter">
             <button type="button" data-af="all" class="${angleFilter === 'all' ? 'active' : ''}">全部 (${allRuns.length})</button>
@@ -77,10 +76,10 @@ export function renderHistoryView(container, ctx) {
           allRuns.length === 0
             ? `
           <div class="card analyzing-card stack-md">
-            <div style="font-size:38px;">⛷️</div>
+            <div style="font-size:38px;">🏂</div>
             <div class="stack-xs">
-              <strong style="font-size:18px;">还没有保存的滑行分析</strong>
-              <p class="section-sub">去「测滑行」拍一段视频、从相册导入，或点内置三视角示范视频，分析完会自动保存在手机本地方便对比和分享。</p>
+              <strong style="font-size:18px;">还没有保存的单板分析</strong>
+              <p class="section-sub">去「测滑行」拍一段视频、从相册导入，或点内置三视角单板示范视频，分析完会自动保存在手机本地方便对比和分享。</p>
             </div>
             <div>
               <button type="button" class="btn btn-signal" id="btn-go-capture">去测第一趟滑行</button>
@@ -164,12 +163,13 @@ export function renderHistoryView(container, ctx) {
                           <div class="row-wrap" style="gap:5px;">
                             <span class="pill pill-alpine" style="padding:2px 8px;font-size:11px;">${getAngleShort(r.angle)}拍</span>
                             <span class="pill pill-muted" style="padding:2px 8px;font-size:11px;">${escapeHtml(getLevelById(r.level).name)}</span>
+                            <span class="pill pill-muted" style="padding:2px 7px;font-size:10.5px;">${escapeHtml(getStanceById(r.stance).shortName)}</span>
                             ${r.runFeel ? `<span class="pill pill-signal" style="padding:2px 7px;font-size:10.5px;">${escapeHtml(r.runFeel)}</span>` : ''}
                           </div>
                           <span style="font-size:11px;color:var(--ink-muted);" class="tabular">${formatDateTime(r.createdAt)}</span>
                         </div>
                         <div style="font-size:13px;font-weight:700;color:var(--ink-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                          ${escapeHtml(r.coaching?.verdictHeadline || '查看完整三视角骨骼报告')}
+                          ${escapeHtml(r.coaching?.verdictHeadline || '查看完整单板追焦报告')}
                         </div>
                         <div style="font-size:11.5px;color:var(--ink-muted);">
                           ${

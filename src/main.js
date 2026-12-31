@@ -142,7 +142,7 @@ function renderShell() {
             <img src="./icons/icon-192.png" alt="SkiLab" class="brand-icon" />
             <div class="brand-text">
               <span class="brand-name">SkiLab</span>
-              <span class="brand-sub">滑雪实验室 · 三视角 AI 骨骼教练</span>
+              <span class="brand-sub">单板追焦 AI 骨骼教练</span>
             </div>
           </div>
 

@@ -1,4 +1,4 @@
-import { CAMERA_ANGLES, CHINA_LLM_PRESETS, SKI_LEVELS } from '../core/skiConstants.js';
+import { BOARD_STANCES, CAMERA_ANGLES, CHINA_LLM_PRESETS, SKI_LEVELS } from '../core/skiConstants.js';
 import { detectEnvironment } from '../core/env.js';
 import { getPoseEngineStatus } from '../core/poseEngine.js';
 import { exportBackupData, importBackupData, isPersistentStorageGranted } from '../core/storage.js';
@@ -31,7 +31,7 @@ export function renderSettingsView(container, ctx) {
       { label: '当前运行环境', value: env.envName, ok: !env.isWeChat },
       { label: '独立 PWA 状态', value: env.isStandalonePWA ? '已安装至主屏幕运行' : '浏览器模式（可一键添加到桌面）', ok: true },
       { label: '离线缓存 (Service Worker)', value: swActive ? '已激活离线缓存，雪场无网秒开' : swSupported ? '已注册，下次打开支持离线运行' : '当前浏览器不支持离线缓存', ok: swSupported },
-      { label: '离线 33 关节骨骼引擎', value: poseStatus.ready ? `MediaPipe 就绪 (${poseStatus.mode})` : '首次分析时从本地离线缓存秒载', ok: true },
+      { label: '离线 33 关节高清追焦引擎', value: poseStatus.ready ? `MediaPipe ROI 就绪 (${poseStatus.mode})` : '首次分析时从本地离线缓存秒载', ok: true },
       { label: '本地离线存储', value: env.hasIndexedDB ? (persisted ? 'IndexedDB 已锁定永久存储' : 'IndexedDB 本机存储可用') : '不支持', ok: env.hasIndexedDB },
       { label: '三视角对位录像', value: env.hasGetUserMedia && !env.isIframe ? '支持 WebRTC 对位相机' : '支持系统相机录像与相册导入', ok: true }
     ];
@@ -39,7 +39,7 @@ export function renderSettingsView(container, ctx) {
     container.innerHTML = `
       <div class="stack-lg" id="settings-root">
         <div>
-          <h1 class="section-heading">PWA 桌面安装与偏好设置</h1>
+          <h1 class="section-heading">PWA 桌面安装与单板偏好设置</h1>
           <p class="section-sub">纯静态离线应用 · 无需注册登录、无需打卡 · 视频与数据只留在你手机本机</p>
         </div>
 
@@ -53,7 +53,7 @@ export function renderSettingsView(container, ctx) {
             <img src="./icons/icon-192.png" alt="SkiLab 图标" style="width:48px;height:48px;border-radius:12px;" />
           </div>
           <p style="margin:0;font-size:13.5px;color:var(--ink-on-alpine-muted);line-height:1.6;">
-            添加到主屏幕后像原生 App 一样全屏秒开，本地打包 33 关节骨骼模型，坐缆车或山顶无信号也能分析相册视频并生成高清战报海报。
+            添加到主屏幕后像原生 App 一样全屏秒开，本地打包 33 关节骨骼模型与智能追焦算法，坐缆车或山顶无信号也能分析相册视频并生成高清战报海报。
           </p>
           ${
             canNativeInstall
@@ -70,14 +70,14 @@ export function renderSettingsView(container, ctx) {
           </div>
         </section>
 
-        <!-- 2. Skier Defaults -->
+        <!-- 2. Snowboarder Defaults -->
         <section class="card">
-          <h2 class="section-heading" style="font-size:17.5px;margin-bottom:4px;">默认雪友偏好</h2>
+          <h2 class="section-heading" style="font-size:17.5px;margin-bottom:4px;">默认单板偏好</h2>
 
           <div class="setting-row" style="flex-wrap:wrap;">
             <div>
               <strong>默认滑行阶段</strong>
-              <div style="font-size:12px;color:var(--ink-muted);">不同阶段对应不同的顶胯反弓、膝角与平行度评分标准</div>
+              <div style="font-size:12px;color:var(--ink-muted);">不同阶段对应不同的屈膝压刃、顶胯反弓与防反拧标准</div>
             </div>
             <div class="segmented" id="set-level-seg">
               ${SKI_LEVELS.map(
@@ -88,8 +88,20 @@ export function renderSettingsView(container, ctx) {
 
           <div class="setting-row" style="flex-wrap:wrap;">
             <div>
+              <strong>常规单板站姿</strong>
+              <div style="font-size:12px;color:var(--ink-muted);">用于前脚重心与前刃/后刃口令精准指引（报告页也可随时切换）</div>
+            </div>
+            <div class="segmented" id="set-stance-seg">
+              ${BOARD_STANCES.map(
+                (st) => `<button type="button" data-st="${st.id}" class="${(s.defaultStance || 'regular') === st.id ? 'active' : ''}">${st.shortName}</button>`
+              ).join('')}
+            </div>
+          </div>
+
+          <div class="setting-row" style="flex-wrap:wrap;">
+            <div>
               <strong>默认拍摄视角</strong>
-              <div style="font-size:12px;color:var(--ink-muted);">推荐选「自动」，AI 会区分侧面 / 正面 / 背面并允许报告页一键切换</div>
+              <div style="font-size:12px;color:var(--ink-muted);">推荐选「自动」，AI 会逐帧识别侧面 / 正面 / 背面并自动框选最清晰片段</div>
             </div>
             <div class="segmented" id="set-angle-seg">
               ${CAMERA_ANGLES.map(
@@ -202,6 +214,14 @@ export function renderSettingsView(container, ctx) {
       btn.addEventListener('click', async () => {
         await onUpdateSettings({ defaultLevel: btn.dataset.lv });
         showToast('默认滑行阶段已更新');
+        render();
+      });
+    });
+
+    container.querySelectorAll('#set-stance-seg button').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await onUpdateSettings({ defaultStance: btn.dataset.st });
+        showToast('默认单板站姿已更新');
         render();
       });
     });

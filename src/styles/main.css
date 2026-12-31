@@ -221,6 +221,8 @@ svg {
   align-items: center;
   gap: 6px;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: all 0.15s ease;
 }
 
@@ -882,6 +884,94 @@ svg {
   box-shadow: var(--shadow-alpine);
 }
 
+.stage-toolbar-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.tap-lock-btn {
+  border: 1px solid rgba(255, 90, 31, 0.45);
+  background: rgba(255, 90, 31, 0.16);
+  color: #ffb194;
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tap-lock-btn:hover {
+  background: rgba(255, 90, 31, 0.28);
+  color: #ffffff;
+}
+
+.tap-lock-btn.active {
+  background: var(--signal);
+  color: #ffffff;
+  border-color: var(--signal);
+}
+
+.tap-lock-banner {
+  background: rgba(255, 90, 31, 0.18);
+  border: 1px solid rgba(255, 90, 31, 0.4);
+  color: #fff4ef;
+  border-radius: 11px;
+  padding: 8px 11px;
+  font-size: 12px;
+  line-height: 1.45;
+  margin-bottom: 9px;
+}
+
+.stage-canvas-shell {
+  display: flex;
+  justify-content: center;
+  background: #06101e;
+  border-radius: 16px;
+  overflow: hidden;
+  position: relative;
+}
+
+.stage-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: pointer;
+}
+
+.stage-canvas.tap-lock-active {
+  cursor: crosshair;
+  outline: 2px solid var(--signal);
+  outline-offset: -2px;
+}
+
+.tap-lock-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(7, 17, 32, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 8;
+}
+
+.tap-lock-progress-box {
+  width: min(290px, 90%);
+  background: var(--bg-alpine-elev);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  padding: 14px 16px;
+  text-align: center;
+}
+
 .overlay-canvas {
   position: absolute;
   inset: 0;
@@ -930,6 +1020,83 @@ svg {
   flex: 1;
   accent-color: var(--glacier-bright);
   cursor: pointer;
+}
+
+/* Per-Frame Camera Angle Ribbon + Trim Range Highlight */
+.angle-ribbon-wrap {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.angle-ribbon {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.angle-seg {
+  border: 0;
+  padding: 0;
+  height: 11px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.angle-seg.in-trim {
+  opacity: 0.96;
+}
+
+.angle-seg.out-trim {
+  opacity: 0.25;
+}
+
+.angle-seg.current {
+  opacity: 1;
+  outline: 2px solid #ffffff;
+  outline-offset: 1px;
+  transform: scaleY(1.22);
+  z-index: 2;
+}
+
+.angle-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--ink-on-alpine-muted);
+}
+
+.angle-legend-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.angle-legend-dots span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.angle-legend-dots i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.trim-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
 }
 
 .phase-strip {

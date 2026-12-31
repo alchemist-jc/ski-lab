@@ -1,214 +1,219 @@
 export const SKI_LEVELS = [
   {
-    id: 'wedge',
-    name: '初学犁式',
-    enName: 'Beginner Wedge',
-    shortName: '犁式入门',
-    tag: '绿道控速 · 找准重心',
-    idealKneeDeg: [130, 158],
-    idealAngulationDeg: [4, 18],
-    minParallelRatio: 0.68,
-    maxShinTorsoDiffDeg: 18,
-    maxShoulderTiltDeg: 15,
-    idealForeAftPct: [-6, 14]
+    id: 'beginner',
+    name: '推坡换刃',
+    enName: 'Beginner Edge Link',
+    shortName: '推坡换刃',
+    tag: '绿道落叶飘 → 初学 S 弯换刃',
+    idealKneeDeg: [122, 156],
+    idealHipFoldDeg: [118, 162],
+    idealAngulationDeg: [4, 22],
+    maxShoulderTiltDeg: 16,
+    idealStanceWidthPct: [14, 34]
   },
   {
-    id: 'parallel',
-    name: '平行进阶',
-    enName: 'Parallel Progression',
-    shortName: '平行进阶',
-    tag: '初中级主力 · 外脚施压与顶胯',
-    idealKneeDeg: [118, 150],
-    idealAngulationDeg: [9, 26],
-    minParallelRatio: 0.80,
-    maxShinTorsoDiffDeg: 14,
-    maxShoulderTiltDeg: 12,
-    idealForeAftPct: [-4, 16]
+    id: 'intermediate',
+    name: '走刃进阶',
+    enName: 'Linked Turns',
+    shortName: '走刃进阶',
+    tag: '初中级主力 · 稳前脚重心、顶胯与防反拧',
+    idealKneeDeg: [114, 148],
+    idealHipFoldDeg: [124, 164],
+    idealAngulationDeg: [8, 26],
+    maxShoulderTiltDeg: 13,
+    idealStanceWidthPct: [15, 34]
   },
   {
     id: 'carving',
     name: '初级刻滑',
     enName: 'Early Carving',
-    shortName: '刻滑立刃',
-    tag: '中级拉弧 · 深度反弓走刃',
-    idealKneeDeg: [108, 144],
-    idealAngulationDeg: [14, 32],
-    minParallelRatio: 0.86,
-    maxShinTorsoDiffDeg: 11,
-    maxShoulderTiltDeg: 10,
-    idealForeAftPct: [-2, 18]
+    shortName: '初级刻滑',
+    tag: '中级走刃拉弧 · 深度压刃与流畅换刃',
+    idealKneeDeg: [104, 140],
+    idealHipFoldDeg: [126, 166],
+    idealAngulationDeg: [12, 32],
+    maxShoulderTiltDeg: 11,
+    idealStanceWidthPct: [16, 36]
   }
+];
+
+export const BOARD_STANCES = [
+  { id: 'regular', name: '左脚在前 (Regular)', shortName: '左前 Regular' },
+  { id: 'goofy', name: '右脚在前 (Goofy)', shortName: '右前 Goofy' }
 ];
 
 export const CAMERA_ANGLES = [
   {
     id: 'auto',
-    name: '自动判断',
+    name: '逐帧自动判断',
     shortName: '自动',
-    desc: 'AI 根据肩髋投影与面部朝向自动识别侧面 / 正面 / 背面'
+    desc: 'AI 逐帧识别正面/侧面/背面，并自动锁定最清晰片段评分'
   },
   {
     id: 'side',
     name: '侧面拍',
     shortName: '侧面',
     en: 'Side',
-    desc: '雪道旁横拍，最准查坐后座、小腿顶鞋舌、折髋与双手前架'
+    desc: '道边横拍，最准查前脚重心、前刃顶胯、后刃防坐马桶与屈伸施压'
   },
   {
     id: 'front',
     name: '正面拍',
     shortName: '正面',
     en: 'Front',
-    desc: '弯下迎面拍摄，最直观查顶胯反弓、外脚施压、防内八字与双肩水平'
+    desc: '迎面拍摄，最直观查换刃重心过板、防反拧肩板对齐与立刃角度'
   },
   {
     id: 'back',
     name: '背面拍',
     shortName: '背面',
     en: 'Back',
-    desc: '雪友跟拍正后方，最适合查换刃重心穿越、双小腿平行度与防甩肩'
+    desc: '雪友后方跟拍，最适合看连续前/后刃切换、防甩后手与轨迹连贯'
   }
 ];
 
 export const TURN_PHASES = [
-  { id: 'T1', code: 'T1', name: '引申换刃', en: 'Transition' },
-  { id: 'T2', code: 'T2', name: '入弯引导', en: 'Initiation' },
+  { id: 'T1', code: 'T1', name: '换刃引申', en: 'Edge Release' },
+  { id: 'T2', code: 'T2', name: '入弯压前', en: 'Initiation' },
   { id: 'T3', code: 'T3', name: '弯中施压', en: 'Apex Load' },
-  { id: 'T4', code: 'T4', name: '出弯控速', en: 'Completion' },
-  { id: 'T5', code: 'T5', name: '释放衔接', en: 'Release' }
+  { id: 'T4', code: 'T4', name: '出弯稳刃', en: 'Completion' },
+  { id: 'T5', code: 'T5', name: '释放衔接', en: 'Transition' }
 ];
 
 export const CHECKPOINT_META = [
-  { num: 1, circle: '①', key: 'comTransfer', label: '重心转移', en: 'Weight Transfer', defaultPhase: 'T2' },
+  { num: 1, circle: '①', key: 'comTransfer', label: '重心转移', en: 'Weight Shift', defaultPhase: 'T2' },
   { num: 2, circle: '②', key: 'legPressure', label: '腿部施压', en: 'Leg Pressure', defaultPhase: 'T3' },
-  { num: 3, circle: '③', key: 'hipAngulation', label: '顶胯反弓', en: 'Hip Angulation', defaultPhase: 'T3' },
-  { num: 4, circle: '④', key: 'separation', label: '上下身分离', en: 'Separation', defaultPhase: 'T3' },
-  { num: 5, circle: '⑤', key: 'parallelStance', label: '双腿平行', en: 'Parallel Legs', defaultPhase: 'T3' },
-  { num: 6, circle: '⑥', key: 'handsBalance', label: '手位稳定', en: 'Hands & Balance', defaultPhase: 'T4' }
+  { num: 3, circle: '③', key: 'hipPush', label: '顶胯髋位', en: 'Hip Alignment', defaultPhase: 'T3' },
+  { num: 4, circle: '④', key: 'antiCounter', label: '防反拧对齐', en: 'Shoulder Align', defaultPhase: 'T3' },
+  { num: 5, circle: '⑤', key: 'stanceKnees', label: '站姿与双膝', en: 'Stance & Knees', defaultPhase: 'T3' },
+  { num: 6, circle: '⑥', key: 'handsGaze', label: '手位与视线', en: 'Hands & Gaze', defaultPhase: 'T4' }
 ];
 
 export const RHYTHM_PRESETS = [
   {
-    id: 'medium_parallel',
-    name: '中弯平行节奏',
-    cadenceLabel: '1.8s / 弯',
-    pressMs: 1150,
-    switchMs: 650,
-    desc: '初中级蓝道最舒服的平行转弯频率：压实外脚 1.15s → 引申换刃 0.65s'
+    id: 'linked_s_turn',
+    name: '单板标准 S 弯',
+    cadenceLabel: '2.0s / 弯',
+    pressMs: 1300,
+    switchMs: 700,
+    desc: '蓝道最舒服的前/后刃走刃节奏：压刃蓄力 1.3s → 压前脚引申换刃 0.7s'
   },
   {
-    id: 'wedge_steady',
-    name: '初学犁式换重心',
-    cadenceLabel: '2.4s / 弯',
-    pressMs: 1550,
-    switchMs: 850,
-    desc: '绿道练重心从左脚稳稳倒到右脚，留足时间感受外脚承重再换下一弯'
-  },
-  {
-    id: 'short_snap',
-    name: '小弯连续点杖',
-    cadenceLabel: '1.15s / 弯',
-    pressMs: 720,
-    switchMs: 430,
-    desc: '高频紧凑换刃与上下身分离训练，适合练脚下快切、上身稳朝山下'
-  },
-  {
-    id: 'carve_arc',
-    name: '大弯顶胯拉弧',
+    id: 'beginner_switch',
+    name: '初学换刃慢节奏',
     cadenceLabel: '2.6s / 弯',
-    pressMs: 1850,
+    pressMs: 1750,
+    switchMs: 850,
+    desc: '留足时间体会重心压前脚、顺畅过板心换刃，告别换刃慌张卡刃'
+  },
+  {
+    id: 'quick_edge',
+    name: '快节奏连续换刃',
+    cadenceLabel: '1.35s / 弯',
+    pressMs: 850,
+    switchMs: 500,
+    desc: '高频紧凑换刃与膝踝弹性吸收训练，练出利落不拖泥带水的切雪感'
+  },
+  {
+    id: 'deep_carve',
+    name: '大弯压刃拉弧',
+    cadenceLabel: '2.8s / 弯',
+    pressMs: 2050,
     switchMs: 750,
-    desc: '充裕弯中蓄压时间，专练入弯顶胯反弓、外腿踩死切出干净双轨'
+    desc: '拉长前刃顶胯与后刃压刃蓄力时间，在宽道上画出干净单轨刻痕'
   }
 ];
 
 export const BEGINNER_FAULT_GUIDES = [
   {
-    id: 'backseat',
-    tag: '侧面必查',
-    angleHint: '侧面拍',
-    title: '坐后座 (Backseat)',
-    symptom: '屁股明显落后于脚踝，小腿直立不顶鞋舌，板头轻飘容易失控加速。',
-    cue: '「小腿胫骨全程轻顶雪鞋鞋舌，想象脚底前掌在踩油门！」',
-    drill: '绿道双手扶膝滑行 2 趟：滑行时掌心轻扶髌骨上方，强迫踝膝微曲前压，立刻告别屁股后坐。'
+    id: 'back_foot',
+    tag: '换刃必查',
+    angleHint: '侧面 & 背面',
+    title: '重心压后脚 / 扫雪搓雪',
+    symptom: '怕速度把重心缩在后脚上，板头翘起切不进雪，只能靠后脚硬甩板尾搓雪减速，换刃特别费劲。',
+    cue: '「入弯先给前脚 60% 体重！想象前膝盖主动往板头斜前方顶出去」',
+    drill: '绿道“前脚点压换刃”练 2 趟：每次准备换刃前，刻意把前侧髋部向板头方向挪半步再倾倒换刃，板子立刻听话拐弯！'
   },
   {
-    id: 'inside_weight',
-    tag: '正面 / 背面',
+    id: 'toe_butt_out',
+    tag: '前刃高频',
+    angleHint: '侧面 & 背面',
+    title: '前刃撅屁股 / 不顶胯',
+    symptom: '滑前刃时屁股往后撅、上身往前趴，重心留在雪板后方，前刃根本踩不实、稍微加速就板尾侧滑。',
+    cue: '「前刃小腿稳顶鞋舌，把胯往前上方顶出去，像把皮带扣送向雪道上方！」',
+    drill: '前刃“拉链贴墙”练 2 趟：滑前刃时有意识收紧臀部并向前顶胯，让膝盖、髋部、胸口尽量贴在同一个平面上，不折腰撅屁股。'
+  },
+  {
+    id: 'heel_toilet',
+    tag: '后刃高频',
+    angleHint: '侧面 & 正面',
+    title: '后刃“坐马桶” / 塌腰折腹',
+    symptom: '滑后刃时屁股大幅掉到后刃外面、上身前趴平衡，看起来像坐马桶，雪板失压搓雪还特别费大腿。',
+    cue: '「后刃立直后背像靠着椅背滑，用脚尖微勾+屈膝立刃，别把屁股甩出雪板！」',
+    drill: '后刃“贴背滑行”练 2 趟：推后刃时想象背后贴着一面隐形墙，抬头看滑行方向，靠微微屈膝与提脚尖控速而不是弯腰撅臀。'
+  },
+  {
+    id: 'counter_rot',
+    tag: '初中级头号坑',
     angleHint: '正面 & 背面',
-    title: '外脚没踩实 / 倒内脚',
-    symptom: '转弯时害怕把重心全给山下外侧板，内侧板反而承重打滑、板尾横扫刹车。',
-    cue: '「弯中敢把 80% 体重压在外侧板，内侧板轻到随时能抬起来！」',
-    drill: '单腿外脚抬内板尾（Javelin / 鹤立）：中低速转弯过滚落线后，轻抬内侧雪板板尾 5 厘米滑 2 秒。'
+    title: '反拧 / 甩后手拧转弯',
+    symptom: '换刃时猛甩后手和肩膀，上半身往右拧、下半身往左别着劲，导致出弯板尾横扫刹车甚至卡刃摔跤。',
+    cue: '「双手像抓着裤缝贴在板头板尾上方，肩膀永远和雪板保持一条线！」',
+    drill: '抓裤缝滑行 2 趟：双手轻抓雪裤外侧裤缝完成一整条绿道/蓝道连续换刃，彻底戒掉甩手臂借力反拧！'
   },
   {
-    id: 'banking',
-    tag: '正面 / 背面',
-    angleHint: '正面 & 背面',
-    title: '不会顶胯 / 整个人内倒 (Banking)',
-    symptom: '想立刃时把整个人像木板一样往山坡里倒，肩比胯更靠里，雪板瞬间失去抓雪力侧滑摔倒。',
-    cue: '「胯往弯内顶进去，外侧肩膀压住往山下立，身体折出漂亮 C 字！」',
-    drill: '摸外膝顶胯滑行：右转时左手去轻摸左膝外侧（左转反之），天然锁定顶胯反弓与外肩下压！'
-  },
-  {
-    id: 'a_frame',
-    tag: '正面 / 背面',
-    angleHint: '正面 & 背面',
-    title: '内八字 / X型膝 (A-Frame)',
-    symptom: '弯中内侧膝盖往外腿方向磕碰，双膝距离比双脚踝还窄，内侧板不立刃甚至踩住外板。',
-    cue: '「内侧膝盖主动往弯心方向推，双小腿像铁轨一样保持平行！」',
-    drill: '无杖夹拳头滑行：感受双膝间始终留出一个拳头宽度，入弯时“小脚趾侧”主动滚刃带动内膝入弯。'
-  },
-  {
-    id: 'counter_rotation',
-    tag: '正面 / 背面',
-    angleHint: '正面 & 背面',
-    title: '甩肩膀拧转弯（上下身不分家）',
-    symptom: '靠猛甩上半身和手臂把板子硬抡过来，雪板横搓刹死，下一弯完全衔接不上。',
-    cue: '「拉链正对山下滚落线，只让肚脐以下像雨刮器一样左右摆！」',
-    drill: '双手平举雪杖当方向盘（对着山下）：滑完一整条绿道/蓝道，雪杖始终平行于山底水平线不跟着转！'
-  },
-  {
-    id: 'dropped_hands',
+    id: 'stiff_legs',
     tag: '三视角通用',
     angleHint: '侧面 & 正面',
-    title: '垂手后甩 & 低头盯板头',
-    symptom: '两只手掉在屁股两侧甚至往后甩，顺手把整个重心拽进后座；低头看板尖导致提前慌张。',
-    cue: '「双手像端着一杯热拿铁稳在视野前下方，眼睛看前面 10 米雪道！」',
-    drill: '端盘子前架滑行：想象胸前 30 厘米端着托盘，转弯全程确保余光都能看见两只手套。'
+    title: '僵尸直腿 / 蹲死不屈伸',
+    symptom: '全程双腿笔直僵硬（膝角 >160°），或者从头蹲到底一动不动，遇到雪包立刻弹飞失衡。',
+    cue: '「换刃微微站高卸压，过滚落线逐渐屈膝把压力踩进雪板里！」',
+    drill: '“起—压”节奏换刃练：配合上方节拍器，在换刃瞬间轻柔引申减重，入弯后顺着离心力慢慢屈膝压实雪板。'
+  },
+  {
+    id: 'gaze_hands',
+    tag: '姿态加分项',
+    angleHint: '三视角通用',
+    title: '低头盯雪板 & 大风车手臂',
+    symptom: '眼睛一直死盯自己脚下的雪板，手臂乱举乱挥找平衡，不仅动作难看还会提前僵硬。',
+    cue: '「前手轻指你想去的方向，眼睛看前方 8~10 米雪道，后手自然垂稳！」',
+    drill: '前手指路滑行：滑行时用前手食指轻轻指向你想滑去的下一个弯点，头和视线先转过去，身体和板子自然丝滑跟上！'
   }
 ];
 
 export const SAMPLE_RUNS = [
   {
-    id: 'sample-ski-front',
-    title: '正面迎拍 · 顶胯反弓与外脚施压',
-    subtitle: '真实雪道实拍 · 重点看顶胯 C 型折角、外腿承重与防内八字',
-    level: 'parallel',
-    angle: 'front',
-    url: './samples/demo-ski-front.mp4',
-    poster: './samples/demo-ski-front.jpg',
-    credit: 'Wikimedia CC BY 3.0'
+    id: 'sample-board-side',
+    title: '侧面横拍 · 重心屈伸与防坐马桶',
+    subtitle: '实拍单板远近变尺 · 测智能追焦放大、膝踝施压与顶胯折髋',
+    level: 'intermediate',
+    stance: 'regular',
+    angle: 'auto',
+    url: './samples/demo-board-side.mp4',
+    poster: './samples/demo-board-side.jpg',
+    credit: 'Mixkit 公开实拍'
   },
   {
-    id: 'sample-ski-side',
-    title: '侧面横拍 · 重心前压与腿部屈伸',
-    subtitle: '真实雪道实拍 · 重点看防坐后座、小腿顶鞋舌、折髋与双手前架',
-    level: 'parallel',
-    angle: 'side',
-    url: './samples/demo-ski-side.mp4',
-    poster: './samples/demo-ski-side.jpg',
-    credit: 'Wikimedia CC BY 3.0'
+    id: 'sample-board-front',
+    title: '正面迎拍 · 换刃压刃与防反拧',
+    subtitle: '实拍单板迎面换刃 · 测逐帧视角识别、肩板对齐与前脚重心',
+    level: 'intermediate',
+    stance: 'regular',
+    angle: 'auto',
+    url: './samples/demo-board-front.mp4',
+    poster: './samples/demo-board-front.jpg',
+    credit: 'Mixkit 公开实拍'
   },
   {
-    id: 'sample-ski-back',
-    title: '背面跟拍 · 换刃重心转移与双腿平行',
-    subtitle: '真实雪道实拍 · 重点看双轨平行、连续换刃过板心与防甩肩内倒',
-    level: 'parallel',
-    angle: 'back',
-    url: './samples/demo-ski-back.mp4',
-    poster: './samples/demo-ski-back.jpg',
-    credit: 'Wikimedia CC BY 3.0'
+    id: 'sample-board-back',
+    title: '背面远景跟拍 · 小人物树林自动追焦',
+    subtitle: '16:9 树林小人物实战 · 验证绝不误认树林、自动放大追焦与 S 弯反拧诊断',
+    level: 'intermediate',
+    stance: 'regular',
+    angle: 'auto',
+    url: './samples/demo-board-back.mp4',
+    poster: './samples/demo-board-back.jpg',
+    credit: 'Mixkit 公开实拍'
   }
 ];
 
@@ -243,8 +248,8 @@ export function getLevelById(id) {
   return SKI_LEVELS.find((l) => l.id === id) || SKI_LEVELS[1];
 }
 
-export function getAngleById(id) {
-  return CAMERA_ANGLES.find((a) => a.id === id) || CAMERA_ANGLES[0];
+export function getStanceById(id) {
+  return BOARD_STANCES.find((s) => s.id === id) || BOARD_STANCES[0];
 }
 
 export function getAngleLabel(angle) {
@@ -259,9 +264,16 @@ export function getAngleShort(angle) {
   return '正面';
 }
 
+export function getAngleColor(angle) {
+  if (angle === 'side') return '#FF5A1F';
+  if (angle === 'back') return '#10B981';
+  if (angle === 'front') return '#38BDF8';
+  return '#64748B';
+}
+
 export function getScoreGrade(score) {
-  if (score >= 90) return { grade: 'S', label: '雪道老炮范儿', tone: 'great' };
-  if (score >= 83) return { grade: 'A+', label: '走刃流畅', tone: 'great' };
+  if (score >= 90) return { grade: 'S', label: '雪道大神范儿', tone: 'great' };
+  if (score >= 83) return { grade: 'A+', label: '走刃丝滑', tone: 'great' };
   if (score >= 76) return { grade: 'A', label: '框架扎实', tone: 'good' };
   if (score >= 68) return { grade: 'B+', label: '稳步进阶', tone: 'steady' };
   if (score >= 60) return { grade: 'B', label: '打磨基本功', tone: 'steady' };

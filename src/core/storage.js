@@ -1,10 +1,11 @@
-const DB_NAME = 'SkiLabAlpineDB';
+const DB_NAME = 'SkiLabBoardDB';
 const DB_VERSION = 1;
 const STORE_RUNS = 'runs';
 const STORE_META = 'meta';
 
 export const DEFAULT_SETTINGS = {
-  defaultLevel: 'parallel',
+  defaultLevel: 'intermediate',
+  defaultStance: 'regular',
   defaultAngle: 'auto',
   autoSpeak: false,
   aiEnabled: false,
@@ -140,7 +141,7 @@ export async function exportBackupData() {
   const settings = await loadSettings();
   return {
     app: 'ski-lab',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     settings: { ...settings, aiApiKey: '' },
     runs
@@ -165,10 +166,10 @@ export async function importBackupData(json) {
 }
 
 /**
- * Optional Mainland China Direct Vision LLM enhancement (Qwen-VL / GLM-4V / Doubao / Ollama).
- * Sends Turn Initiation (T2) + Apex Load (T3) stills + measured skeletal angles for extra coaching nuance.
+ * Optional Mainland China Direct Vision LLM enhancement (Qwen-VL / GLM-4V / Doubao / Ollama)
+ * tailored for snowboarding (前脚重心、顶胯立刃、防坐马桶与防反拧).
  */
-export async function enhanceWithChinaVisionAI(record, settings, levelName, angleLabel) {
+export async function enhanceWithChinaVisionAI(record, settings, levelName, angleLabel, stanceName) {
   if (!settings.aiEnabled || !settings.aiEndpoint || !settings.aiModel) return null;
   const isLocal = settings.aiEndpoint.includes('127.0.0.1') || settings.aiEndpoint.includes('localhost');
   if (!isLocal && !settings.aiApiKey) return null;
@@ -179,7 +180,7 @@ export async function enhanceWithChinaVisionAI(record, settings, levelName, angl
     const content = [
       {
         type: 'text',
-        text: `你是面向年轻滑雪爱好者的专业双板高山滑雪教练（表达直接干练、说人话、懂雪道实操）。学员处于「${levelName}」阶段，拍摄视角「${angleLabel}」：综合${m.total}分，重心转移${m.comTransfer}分，腿部施压${m.legPressure}分（外腿膝角${r.apexOutsideKneeDeg}°/内腿膝角${r.apexInsideKneeDeg}°），顶胯反弓${m.hipAngulation}分（反弓角${r.hipAngulationDeg}°），上下身分离${m.separation}分（肩倾${r.shoulderTiltDeg}°），双腿平行${m.parallelStance}分（膝踝比${r.kneeAnkleRatio}），手位稳定${m.handsBalance}分。附图为入弯与弯中施压峰值帧。请仅返回严格 JSON（不要 markdown）：{"verdictHeadline":"一句30字内干练总评","cue":"一句26字内上雪好记的动作口令","drillDetail":"60字内雪道上可立刻上手的3分钟练习"}`
+        text: `你是面向年轻滑雪爱好者的专业单板滑雪教练（表达直接干练、懂前刃顶胯/后刃立背/前脚重心/防反拧，说人话）。学员阶段「${levelName}」，站姿「${stanceName}」，分析片段主视角「${angleLabel}」：综合${m.total}分，重心转移${m.comTransfer}分，腿部施压${m.legPressure}分（主膝角${r.apexPrimaryKneeDeg}°），顶胯髋位${m.hipPush}分（折髋角${r.hipFoldDeg}°/反弓${r.hipAngulationDeg}°），防反拧对齐${m.antiCounter}分（肩倾${r.shoulderTiltDeg}°），站姿双膝${m.stanceKnees}分，手位视线${m.handsGaze}分。附图为高清追焦放大后的入弯与弯中关键帧。请仅返回严格 JSON（不要 markdown）：{"verdictHeadline":"一句30字内干练总评","cue":"一句26字内上雪好记的动作口令","drillDetail":"60字内雪道可立刻练的3分钟训练法"}`
       }
     ];
     if (record.heroEntryUrl) content.push({ type: 'image_url', image_url: { url: record.heroEntryUrl } });

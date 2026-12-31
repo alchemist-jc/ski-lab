@@ -80,19 +80,19 @@ export function renderDrillsView(container) {
 
           <div class="rhythm-nodes">
             <div class="rhythm-node" id="node-left">
-              <div style="font-size:11px;font-weight:800;opacity:0.75;">LEFT TURN</div>
-              <div style="font-size:16px;font-weight:900;margin-top:4px;">左弯踩右脚</div>
-              <div style="font-size:11px;opacity:0.8;margin-top:2px;">顶胯施压</div>
+              <div style="font-size:11px;font-weight:800;opacity:0.75;">TOE EDGE</div>
+              <div style="font-size:16px;font-weight:900;margin-top:4px;">前刃顶胯</div>
+              <div style="font-size:11px;opacity:0.8;margin-top:2px;">小腿顶鞋舌</div>
             </div>
             <div class="rhythm-node" id="node-switch">
               <div style="font-size:11px;font-weight:800;opacity:0.75;">TRANSITION</div>
               <div style="font-size:16px;font-weight:900;margin-top:4px;">引申换刃</div>
-              <div style="font-size:11px;opacity:0.8;margin-top:2px;">重心过板心</div>
+              <div style="font-size:11px;opacity:0.8;margin-top:2px;">重心过前脚</div>
             </div>
             <div class="rhythm-node" id="node-right">
-              <div style="font-size:11px;font-weight:800;opacity:0.75;">RIGHT TURN</div>
-              <div style="font-size:16px;font-weight:900;margin-top:4px;">右弯踩左脚</div>
-              <div style="font-size:11px;opacity:0.8;margin-top:2px;">顶胯施压</div>
+              <div style="font-size:11px;font-weight:800;opacity:0.75;">HEEL EDGE</div>
+              <div style="font-size:16px;font-weight:900;margin-top:4px;">后刃压刃</div>
+              <div style="font-size:11px;opacity:0.8;margin-top:2px;">立背防坐马桶</div>
             </div>
           </div>
 
@@ -102,7 +102,7 @@ export function renderDrillsView(container) {
               启动换刃节拍器
             </button>
             <span id="rhythm-turn-count" style="font-size:12.5px;color:var(--ink-on-alpine-muted);">
-              戴上耳机 · 闭眼也能跟出流畅换刃节奏
+              戴上耳机 · 闭眼也能跟出流畅前后刃切换节奏
             </span>
           </div>
 
@@ -117,10 +117,10 @@ export function renderDrillsView(container) {
           </div>
         </section>
 
-        <!-- 2. 6 Beginner-to-Intermediate Common Ski Faults & Drills -->
+        <!-- 2. 6 Beginner-to-Intermediate Snowboard Faults & Drills -->
         <section class="stack-sm">
           <div>
-            <h2 class="section-heading" style="font-size:18px;">初中级 6 大高频痛点速查 & 雪道 Drill</h2>
+            <h2 class="section-heading" style="font-size:18px;">单板初中级 6 大高频痛点速查 & 雪道 Drill</h2>
             <p class="section-sub">对应 SkiLab AI 报告中的 ①~⑥ 标号，哪里标红就练哪一张</p>
           </div>
 
@@ -152,24 +152,24 @@ export function renderDrillsView(container) {
 
         <!-- 3. 3-Angle Filming Cheat Sheet -->
         <section class="card stack-sm">
-          <h2 class="section-heading" style="font-size:17px;">怎么让雪友拍出 90%+ 识别率的视频？</h2>
+          <h2 class="section-heading" style="font-size:17px;">怎么让雪友拍出高锁定率的单板视频？</h2>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
             <div class="audit-check-item" style="padding:12px;">
-              <strong style="color:var(--glacier);">1. 侧面拍 (Side)</strong>
+              <strong style="color:#FF5A1F;">1. 侧面拍 (Side)</strong>
               <p style="margin:4px 0 0;color:var(--ink-secondary);line-height:1.5;">
-                雪友站雪道一侧安全处，距离 5~8 米横移跟拍你滑过 1~2 个弯，重点看前后重心是否坐后座、小腿是否顶住鞋舌。
+                雪友站道边横移拍你滑过 1~2 个弯，最准诊断前脚重心、前刃撅屁股不顶胯与后刃坐马桶；拍得稍远系统也会自动追焦放大。
               </p>
             </div>
             <div class="audit-check-item" style="padding:12px;">
               <strong style="color:var(--glacier);">2. 正面拍 (Front)</strong>
               <p style="margin:4px 0 0;color:var(--ink-secondary);line-height:1.5;">
-                雪友停在下坡宽处迎面拍你滑过来，最清晰捕捉顶胯 C 型反弓、外侧腿施压与内八字 (A-Frame)。
+                雪友停在下坡宽处迎面拍你滑过来，最直观查换刃重心过板、肩板是否反拧以及弯中压刃深度。
               </p>
             </div>
             <div class="audit-check-item" style="padding:12px;">
-              <strong style="color:var(--glacier);">3. 背面拍 (Back)</strong>
+              <strong style="color:var(--good);">3. 背面拍 (Back)</strong>
               <p style="margin:4px 0 0;color:var(--ink-secondary);line-height:1.5;">
-                雪友保持 6~8 米距离在你正后方匀速跟滑，完美展示连续换刃重心转移、双小腿平行轨道和肩部稳不稳。
+                雪友在正后方 6~10 米匀速跟滑拍连续 S 弯；即使背景有树林或多人干扰，点「🎯 点人纠偏」也能一秒精准锁定自己！
               </p>
             </div>
           </div>

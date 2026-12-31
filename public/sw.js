@@ -1,4 +1,4 @@
-const CACHE_NAME = 'skilab-pwa-v2';
+const CACHE_NAME = 'skilab-pwa-v3';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -6,9 +6,9 @@ const PRECACHE_ASSETS = [
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './samples/demo-ski-front.jpg',
-  './samples/demo-ski-side.jpg',
-  './samples/demo-ski-back.jpg'
+  './samples/demo-board-front.jpg',
+  './samples/demo-board-side.jpg',
+  './samples/demo-board-back.jpg'
 ];
 
 self.addEventListener('install', (event) => {

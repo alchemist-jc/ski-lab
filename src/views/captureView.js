@@ -1,9 +1,11 @@
 import {
+  BOARD_STANCES,
   CAMERA_ANGLES,
   SAMPLE_RUNS,
   SKI_LEVELS,
   getAngleLabel,
-  getLevelById
+  getLevelById,
+  getStanceById
 } from '../core/skiConstants.js';
 import { detectEnvironment } from '../core/env.js';
 import { enhanceWithChinaVisionAI } from '../core/storage.js';
@@ -17,7 +19,8 @@ export function renderCaptureView(container, ctx) {
   const { state, onSaveRun, onDeleteRun, onOpenInstallGuide, showToast } = ctx;
   const env = detectEnvironment();
 
-  let selectedLevel = state.settings.defaultLevel || 'parallel';
+  let selectedLevel = state.settings.defaultLevel || 'intermediate';
+  let selectedStance = state.settings.defaultStance || 'regular';
   let selectedAngle = state.settings.defaultAngle || 'auto';
   let activeVideoUrl = null;
   let ownsVideoUrl = false;
@@ -49,10 +52,10 @@ export function renderCaptureView(container, ctx) {
     sheet.id = 'capture-sheet';
 
     sheet.innerHTML = `
-      <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="选择滑雪录像方式">
+      <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="选择单板录像方式">
         <div class="sheet-handle"></div>
         <div class="row-between" style="margin-bottom:2px;">
-          <strong style="font-size:18px;">选择滑雪拍摄 / 导入方式</strong>
+          <strong style="font-size:18px;">选择单板拍摄 / 导入方式</strong>
           <button type="button" class="btn btn-secondary btn-sm" id="sheet-close">关闭</button>
         </div>
 
@@ -83,7 +86,7 @@ export function renderCaptureView(container, ctx) {
           <span style="font-size:24px;">🎞️</span>
           <div>
             <div style="font-weight:800;font-size:15.5px;">从手机相册选一段滑行视频</div>
-            <div style="font-size:12.5px;color:var(--ink-muted);margin-top:2px;">支持 MP4 / MOV / 60fps / 120fps，截 3~15 秒含 1~2 个弯最准</div>
+            <div style="font-size:12.5px;color:var(--ink-muted);margin-top:2px;">支持广角远景、人物变小与视角切换，自动高清追焦放大</div>
           </div>
         </label>
 
@@ -105,7 +108,7 @@ export function renderCaptureView(container, ctx) {
       openSkiCameraModal({
         initialAngle: selectedAngle === 'auto' ? 'front' : selectedAngle,
         onCaptureVideo: (blob, chosenAngle) => {
-          runAnalysis(blob, { level: selectedLevel, angle: chosenAngle || selectedAngle });
+          runAnalysis(blob, { level: selectedLevel, stance: selectedStance, angle: chosenAngle || selectedAngle });
         },
         onFallbackDemo: () => runSample(SAMPLE_RUNS[0])
       });
@@ -122,14 +125,14 @@ export function renderCaptureView(container, ctx) {
         if (!f) return;
         rhythmAudio.unlock();
         closeSheet();
-        runAnalysis(f, { level: selectedLevel, angle: selectedAngle });
+        runAnalysis(f, { level: selectedLevel, stance: selectedStance, angle: selectedAngle });
       });
     };
     wireFile('#sheet-native-cam');
     wireFile('#sheet-album-pick');
   };
 
-  const renderLoading = (title, pct = 10, sub = '正在初始化本地离线 33 关节骨骼检测引擎…') => {
+  const renderLoading = (title, pct = 10, sub = '正在启动本地离线 33 关节高清追焦引擎…') => {
     container.innerHTML = `
       <div class="card analyzing-card stack-md" id="analyzing-panel">
         <div style="width:54px;height:54px;border-radius:16px;background:var(--bg-alpine);color:var(--glacier-bright);margin:0 auto;display:flex;align-items:center;justify-content:center;">
@@ -143,7 +146,7 @@ export function renderCaptureView(container, ctx) {
           <div class="progress-fill" id="analyzing-fill" style="width:${pct}%;"></div>
         </div>
         <div style="font-size:12px;color:var(--ink-muted);">
-          纯本机离线计算 · 视频不上传任何服务器 · 自动标出 ①~⑥ 改进位与骨骼角度
+          纯本机离线多尺度裁剪搜人 · 绝不画树林假骨骼 · 自动追焦放大并识别正/侧/背视角
         </div>
         <div>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-analysis">取消并返回</button>
@@ -202,14 +205,15 @@ export function renderCaptureView(container, ctx) {
     activeAbort = abortCtrl;
 
     const level = opts.level || selectedLevel;
+    const stance = opts.stance || selectedStance;
     const angle = opts.angle || selectedAngle;
 
-    renderLoading(`正在逐帧分析「${getLevelById(level).name}」滑行…`, 8);
+    renderLoading(`正在逐帧追焦分析「${getLevelById(level).name}」单板滑行…`, 8);
 
     try {
       const result = await analyzeSkiVideo(
         source,
-        { level, angle, signal: abortCtrl.signal },
+        { level, stance, angle, signal: abortCtrl.signal },
         (pct, msg) => {
           if (!abortCtrl.signal.aborted) updateLoading(pct, msg);
         }
@@ -225,8 +229,10 @@ export function renderCaptureView(container, ctx) {
         videoHeight: result.videoHeight,
         aspectRatio: result.aspectRatio,
         level: result.level,
+        stance: result.stance,
         angle: result.angle,
         angleSource: result.angleSource,
+        trimRange: result.trimRange,
         metrics: result.metrics,
         rawStats: result.rawStats,
         checkpoints: result.checkpoints,
@@ -247,7 +253,8 @@ export function renderCaptureView(container, ctx) {
           record,
           state.settings,
           getLevelById(record.level).name,
-          getAngleLabel(record.angle)
+          getAngleLabel(record.angle),
+          getStanceById(record.stance).name
         );
         if (aiExtra) {
           record.coaching = {
@@ -278,6 +285,7 @@ export function renderCaptureView(container, ctx) {
     rhythmAudio.unlock();
     runAnalysis(sample.url, {
       level: sample.level,
+      stance: sample.stance || selectedStance,
       angle: sample.angle,
       isDemo: true
     });
@@ -293,12 +301,12 @@ export function renderCaptureView(container, ctx) {
 
     container.innerHTML = `
       <div class="stack-lg" id="capture-home">
-        <!-- Youthful Alpine Hero + 3-Angle Capability Matrix (Zero check-in clutter) -->
+        <!-- Youthful Alpine Hero + 3-Angle Snowboard Matrix -->
         <section class="card-alpine hero-card">
           <div class="stack-xs">
-            <h1 class="hero-title">滑完一趟就测，看懂你的重心、施压与顶胯</h1>
+            <h1 class="hero-title">远景自动追焦放大，看清你的前脚重心、顶胯与防反拧</h1>
             <p class="hero-desc">
-              专为年轻初中级雪友打造的离线 AI 骨骼教练：支持<strong>侧面 / 正面 / 背面</strong>三视角实时录像或相册导入，自动标注 <strong>①~⑥ 改进位与 33 关节骨骼角度</strong>，不用打卡，测完就能出战报分享。
+              专为单板初中级雪友打造的离线 AI 骨骼教练：即便实拍人物很小、树林干扰多或滑行中视角变化，也能<strong>高清裁剪锁人 + 智能追焦放大 + 点人纠偏</strong>，支持<strong>侧面 / 正面 / 背面</strong>逐帧诊断，不用打卡，拍完直接出战报分享。
             </p>
             ${
               !env.isStandalonePWA
@@ -312,21 +320,21 @@ export function renderCaptureView(container, ctx) {
             }
           </div>
 
-          <div class="angle-matrix-box" aria-label="三视角分析重点">
+          <div class="angle-matrix-box" aria-label="单板三视角分析重点">
             <div style="font-size:12px;font-weight:800;color:var(--glacier-bright);letter-spacing:0.03em;">
-              三视角专属诊断矩阵 · 拍哪面都能精准看懂
+              单板三视角诊断矩阵 · 动态变视角自动分段识别
             </div>
             <div class="angle-matrix-row">
-              <span class="angle-matrix-tag">侧面拍</span>
-              <span>查<strong>坐后座 (Backseat)</strong>、小腿顶鞋舌、折髋与双手前架</span>
+              <span class="angle-matrix-tag" style="background:rgba(255,90,31,0.22);color:#FF9E7A;">侧面拍</span>
+              <span>查<strong>前脚重心</strong>、<strong>前刃顶胯</strong>、<strong>后刃防坐马桶</strong>与屈伸施压</span>
             </div>
             <div class="angle-matrix-row">
               <span class="angle-matrix-tag">正面拍</span>
-              <span>查<strong>顶胯反弓 (C型)</strong>、外侧腿施压、防内八字 (A-Frame) 与双肩水平</span>
+              <span>查<strong>换刃重心过板</strong>、<strong>防反拧肩板对齐</strong>与立刃压刃深度</span>
             </div>
             <div class="angle-matrix-row">
-              <span class="angle-matrix-tag">背面拍</span>
-              <span>查<strong>换刃重心过板心</strong>、双小腿平行度、防甩肩与跟拍连贯性</span>
+              <span class="angle-matrix-tag" style="background:rgba(16,185,129,0.2);color:#6EE7B7;">背面拍</span>
+              <span>查<strong>雪友跟拍连续 S 弯</strong>、防甩后手、双膝站姿与远景树林追焦</span>
             </div>
           </div>
         </section>
@@ -345,14 +353,22 @@ export function renderCaptureView(container, ctx) {
             : ''
         }
 
-        <!-- Level + Angle Quick Setup & Dual Capture Dropzone -->
+        <!-- Level + Stance + Angle Setup & Dual Capture Dropzone -->
         <section class="card stack-md" id="capture-dropzone">
           <div class="row-between" style="flex-wrap:wrap;gap:10px;">
             <div class="row-wrap">
-              <span style="font-size:13px;font-weight:700;color:var(--ink-secondary);">当前阶段</span>
+              <span style="font-size:13px;font-weight:700;color:var(--ink-secondary);">单板阶段</span>
               <div class="segmented" id="home-level-seg">
                 ${SKI_LEVELS.map(
                   (lv) => `<button type="button" data-lv="${lv.id}" class="${lv.id === selectedLevel ? 'active' : ''}">${lv.name}</button>`
+                ).join('')}
+              </div>
+            </div>
+            <div class="row-wrap">
+              <span style="font-size:13px;font-weight:700;color:var(--ink-secondary);">站姿</span>
+              <div class="segmented" id="home-stance-seg">
+                ${BOARD_STANCES.map(
+                  (st) => `<button type="button" data-st="${st.id}" class="${st.id === selectedStance ? 'active' : ''}">${st.shortName}</button>`
                 ).join('')}
               </div>
             </div>
@@ -380,17 +396,17 @@ export function renderCaptureView(container, ctx) {
               <div class="action-tile-icon">${ICONS.upload}</div>
               <div>
                 <div class="action-tile-title">从相册选视频分析</div>
-                <div class="action-tile-desc">支持手机实拍 MP4 / MOV / 慢动作，电脑可直接拖入视频</div>
+                <div class="action-tile-desc">广角远景、人物变小都能自动追焦放大，还可框选任意片段重算</div>
               </div>
             </label>
           </div>
         </section>
 
-        <!-- Zero-Friction 3-Angle Real Alpine Demo Runs -->
+        <!-- Zero-Friction 3-Angle Real Snowboard Demo Runs -->
         <section class="stack-sm">
           <div>
-            <h2 class="section-heading" style="font-size:18px;">立刻实测 · 侧面 / 正面 / 背面真实雪道示范</h2>
-            <p class="section-sub">点任意视角，直接体验本地离线 MediaPipe 33 关节骨骼检测、①~⑥ 好坏标识与战报生成</p>
+            <h2 class="section-heading" style="font-size:18px;">立刻实测 · 侧面 / 正面 / 背面真实单板示范</h2>
+            <p class="section-sub">含真实 16:9 树林远景小人物实战素材：点击即测智能追焦放大、动态视角色带与点人纠偏</p>
           </div>
           <div class="sample-grid">
             ${SAMPLE_RUNS.map(
@@ -427,6 +443,13 @@ export function renderCaptureView(container, ctx) {
       });
     });
 
+    container.querySelectorAll('#home-stance-seg button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedStance = btn.dataset.st;
+        container.querySelectorAll('#home-stance-seg button').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+
     container.querySelectorAll('#home-angle-seg button').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedAngle = btn.dataset.ang;
@@ -447,10 +470,9 @@ export function renderCaptureView(container, ctx) {
       } catch {}
       if (!file) return;
       rhythmAudio.unlock();
-      runAnalysis(file, { level: selectedLevel, angle: selectedAngle });
+      runAnalysis(file, { level: selectedLevel, stance: selectedStance, angle: selectedAngle });
     });
 
-    // Desktop drag & drop video upload
     const dz = container.querySelector('#capture-dropzone');
     if (dz) {
       ['dragenter', 'dragover'].forEach((ev) => {
@@ -467,7 +489,7 @@ export function renderCaptureView(container, ctx) {
       });
       dz.addEventListener('drop', (e) => {
         const file = e.dataTransfer?.files?.[0];
-        if (file) runAnalysis(file, { level: selectedLevel, angle: selectedAngle });
+        if (file) runAnalysis(file, { level: selectedLevel, stance: selectedStance, angle: selectedAngle });
       });
     }
 
