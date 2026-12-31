@@ -1,0 +1,28 @@
+{
+  "id": "./",
+  "name": "SkiLab · 滑雪实验室",
+  "short_name": "SkiLab",
+  "description": "面向年轻滑雪爱好者的三视角 AI 骨骼评分与战报分享 PWA：离线 33 关节识别、侧面/正面/背面专业分析重心转移/腿部施压/顶胯反弓，雪场无网也能用。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0B192C",
+  "theme_color": "#0B192C",
+  "lang": "zh-CN",
+  "categories": ["sports", "fitness", "lifestyle"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
